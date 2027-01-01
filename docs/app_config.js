@@ -38,7 +38,7 @@
   "captureSimulationContract": true,
   "captureRuntimeErrors": true,
   "verboseLogging": false,
-  "showGlobalDeveloperModeButton": true
+  "showGlobalDeveloperModeButton": false
 });
   root.APP_CONFIG = Object.freeze({ version: "R1515.14", application, supabase, planner, diagnostics });
   root.APP_FEATURES = application;
