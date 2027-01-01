@@ -1056,7 +1056,7 @@ function buildR213GeometricCaseInput(config=SYNTHETIC_TEST_CONFIG){
     const apTranslationSigned=clinicalSignedMagnitude(params.deformity.ap_translation,params.deformity.ap_translation_direction,right?"medial":"lateral",right?"lateral":"medial");
     const latTranslationSigned=clinicalSignedMagnitude(params.deformity.lat_translation,params.deformity.lat_translation_direction,"anterior","posterior");
     const boneLengthSigned=clinicalSignedMagnitude(params.deformity.bone_length,params.deformity.bone_length_direction,"short","long");
-    const boneRotationSigned=clinicalSignedMagnitude(params.deformity.bone_rotation,params.deformity.bone_rotation_direction,right?"internal":"external",right?"external":"internal");
+    const boneRotationSigned=clinicalSignedMagnitude(params.deformity.bone_rotation,params.deformity.bone_rotation_direction,right?"external":"internal",right?"internal":"external");
     const distAPAngle=proxAPAngle + degToRad(apAngulationSigned);
     const distLATAngle=proxLATAngle + degToRad(latAngulationSigned);
 
@@ -1243,8 +1243,8 @@ function runR257ClinicalRoundTripTest(config=SYNTHETIC_TEST_CONFIG,outputLateral
         input.laterality=interpretationLaterality;
         const roll=Number(input.manualClinical?.axialRotationDeg||0);
         input.manualClinical.direction=Math.abs(roll)<1e-12?null:(roll>0
-            ? (interpretationLaterality==="left"?"external":"internal")
-            : (interpretationLaterality==="left"?"internal":"external"));
+            ? (interpretationLaterality==="left"?"internal":"external")
+            : (interpretationLaterality==="left"?"external":"internal"));
         const result=window.Reconstruction.reconstructComplete(input);
         const expected=expectedClinicalForOutputLaterality(activeConfig,inputLaterality,interpretationLaterality);
         const c=result.casePatch;
@@ -1728,5 +1728,97 @@ function runR639MasterRotationAngleSweep(){
     return {test:"R639 — Master Tab rotation angle sweep without MASTER annotation",status:pass?"PASS":"FAIL",engineVersion:window.Reconstruction.VERSION,syntheticVersion:RECONSTRUCTION_SYNTHETIC_TEST_VERSION,caseCount:cases.length,passedCases:cases.filter(c=>c.pass).length,failedCases:cases.filter(c=>!c.pass),toleranceDeg:1e-3,cameraYawValues,lateralityValues,signedAngles,truthKeptOutsideObservation:true,masterAnnotationIncluded:false,noMasterPointSuppliedToEngine:true,noisyCases,pass,cases};
 }
 
-window.ReconstructionSyntheticTest={VERSION:RECONSTRUCTION_SYNTHETIC_TEST_VERSION,R553_VERSION:"R553",R554_VERSION:"R554",R487_VERSION:"R487",CAMERA_DIRECTION_TEST_VERSION:"R393",SYNTHETIC_VIEW_TEST_VERSION:"R395",buildSyntheticCameras,runR393CameraDirectionAudit,buildR213GeometricCaseInput,buildSparseGeometricCaseInput,runR257ClinicalRoundTripTest,runR253ZeroDirectionRegression,getDefaultSyntheticTestConfig:function(){return cloneConfig(SYNTHETIC_TEST_CONFIG);},formatR257HumanReadableReport,buildSyntheticObservationSet,runR635MasterTabSparseRegression,runR639MasterRotationAngleSweep,createSyntheticObservationPool,r553DefaultExtent,r553ApplyLineExtent,auditR487ObservationContract,runR487CleanObservationContractTest,SYNTHETIC_OBSERVATION_CODES};
+/* R1172.9.102 — Day-0 physical strut lengths are weighted reconstruction
+   constraints. Each held-out fold must exclude the corresponding measured
+   lengths from fitting, then evaluate them against the recovered pose. */
+function runR1172_9_102PhysicalStrutLengthConstraintRegression(){
+    const selectedCodes=[
+        ...Array.from({length:6},(_,i)=>`S${i+1}-P`),
+        ...Array.from({length:6},(_,i)=>`S${i+1}-D`),
+        "PFCL","PRP","DFCL","DRP"
+    ];
+    const built=buildSyntheticObservationSet({selectedCodes});
+    const expected=built.truthForTestComparison.struts.map(s=>({strutId:s.id,measuredLengthMm:s.recordedLengthMm}));
+    const makeInput=measurements=>{
+        const input=cloneSyntheticValue(built.observationSet);
+        input.physicalStrutLengthConstraints={
+            schema:"day0-physical-strut-lengths-v1",
+            source:"CASE.frame.hardwareConfiguration.struts",
+            unit:"mm",
+            uncertaintyMm:1.0,
+            struts:cloneSyntheticValue(measurements)
+        };
+        return input;
+    };
+    const baseline=window.Reconstruction.reconstructComplete(makeInput(expected));
+    const baselineDiag=baseline?.diagnostics||{};
+    const directionCodes=[
+        ...Array.from({length:6},(_,i)=>`S${i+1}-P`),
+        ...Array.from({length:6},(_,i)=>`S${i+1}-DIR`),
+        "PFCL","PRP","DFCL","DRP"
+    ];
+    const directionBuilt=buildSyntheticObservationSet({selectedCodes:directionCodes});
+    const directionInput=cloneSyntheticValue(directionBuilt.observationSet);
+    directionInput.physicalStrutLengthConstraints={schema:"day0-physical-strut-lengths-v1",source:"CASE.frame.hardwareConfiguration.struts",unit:"mm",uncertaintyMm:1.0,
+        struts:directionBuilt.truthForTestComparison.struts.map(o=>({strutId:o.id,measuredLengthMm:o.recordedLengthMm}))};
+    const directionResult=window.Reconstruction.reconstructComplete(directionInput);
+    const directionDiag=directionResult?.diagnostics||{};
+    const directionModePass=directionResult?.valid===true&&directionDiag.physicalStrutLengthConstraintCount===6&&
+        directionDiag.crossValidationFoldCount===6&&directionDiag.crossValidationHeldOutPhysicalStrutLengthCount===6&&
+        (directionDiag.crossValidationFolds||[]).every(f=>f.ok&&f.heldOutPhysicalStrutLengths?.length===1);
+    const perturbed=cloneSyntheticValue(expected);
+    perturbed[0].measuredLengthMm+=1.0;
+    const changed=window.Reconstruction.reconstructComplete(makeInput(perturbed));
+    const changedDiag=changed?.diagnostics||{};
+    const folds=baselineDiag.crossValidationFolds||[];
+    const changedFolds=changedDiag.crossValidationFolds||[];
+    const firstFold=folds.find(f=>Array.isArray(f.heldStruts)&&f.heldStruts.includes("S1"));
+    const changedFirstFold=changedFolds.find(f=>Array.isArray(f.heldStruts)&&f.heldStruts.includes("S1"));
+    const heldBase=firstFold?.heldOutPhysicalStrutLengths?.find(o=>o.strutId==="S1");
+    const heldChanged=changedFirstFold?.heldOutPhysicalStrutLengths?.find(o=>o.strutId==="S1");
+    const heldPoseInvariant=!!heldBase&&!!heldChanged&&
+        Math.abs(heldBase.reconstructedLengthMm-heldChanged.reconstructedLengthMm)<1e-6;
+    const heldMeasurementChanged=!!heldBase&&!!heldChanged&&
+        Math.abs((heldChanged.measuredLengthMm-heldBase.measuredLengthMm)-1.0)<1e-8;
+    const baselineResiduals=baselineDiag.physicalStrutLengthConstraints||[];
+    const changedResiduals=changedDiag.physicalStrutLengthConstraints||[];
+    const baselineFitPass=baseline.valid===true&&baselineDiag.physicalStrutLengthConstraintCount===6&&
+        baselineResiduals.length===6&&baselineResiduals.every(o=>Math.abs(o.residualMm)<1e-5);
+    const heldOutPass=baselineDiag.crossValidationFoldCount===3&&
+        folds.every(f=>f.ok&&f.heldOutPhysicalStrutLengths?.length===2)&&
+        baselineDiag.crossValidationHeldOutPhysicalStrutLengthCount===6;
+    const sensitivityPass=changed.valid===true&&changedResiduals.length===6&&
+        changedResiduals.some(o=>Math.abs(o.residualMm)>0.05)&&
+        changedDiag.physicalStrutLengthResidualRmsMm>0.01;
+    let invalidRejected=false;
+    try{
+        const invalid=makeInput(expected);
+        invalid.physicalStrutLengthConstraints.struts[0].strutId="S2";
+        window.Reconstruction.reconstructComplete(invalid);
+    }catch(_){invalidRejected=true;}
+    const pass=baselineFitPass&&heldOutPass&&directionModePass&&sensitivityPass&&heldPoseInvariant&&heldMeasurementChanged&&invalidRejected;
+    return {
+        test:"R1172.9.102 — DAY-0 PHYSICAL STRUT LENGTH CONSTRAINT / HELD-OUT VALIDATION",
+        status:pass?"PASS":"FAIL",pass,
+        baseline:{valid:baseline.valid===true,constraintCount:baselineDiag.physicalStrutLengthConstraintCount,
+            residualRmsMm:baselineDiag.physicalStrutLengthResidualRmsMm,residuals:baselineResiduals},
+        heldOutValidation:{pass:heldOutPass,foldCount:baselineDiag.crossValidationFoldCount,
+            heldOutLengthCount:baselineDiag.crossValidationHeldOutPhysicalStrutLengthCount,
+            heldOutLengthRmsMm:baselineDiag.crossValidationHeldOutPhysicalStrutLengthRmsMm,folds},
+        proximalHingePlusDirectionMode:{pass:directionModePass,valid:directionResult?.valid===true,
+            foldCount:directionDiag.crossValidationFoldCount,heldOutLengthCount:directionDiag.crossValidationHeldOutPhysicalStrutLengthCount,
+            heldOutLengthRmsMm:directionDiag.crossValidationHeldOutPhysicalStrutLengthRmsMm},
+        perturbation:{pass:sensitivityPass,changesMm:{S1:1.0},residualRmsMm:changedDiag.physicalStrutLengthResidualRmsMm,residuals:changedResiduals},
+        leakageCheck:{pass:heldPoseInvariant&&heldMeasurementChanged,strutId:"S1",
+            baselineHeldOutReconstructedMm:heldBase?.reconstructedLengthMm??null,
+            perturbedHeldOutReconstructedMm:heldChanged?.reconstructedLengthMm??null,
+            baselineMeasuredMm:heldBase?.measuredLengthMm??null,
+            perturbedMeasuredMm:heldChanged?.measuredLengthMm??null},
+        invalidS1S6OrderRejected:invalidRejected,
+        uncertaintyMm:1.0,
+        source:"synthetic geometry; truth kept outside the observation payload"
+    };
+}
+
+window.ReconstructionSyntheticTest={VERSION:RECONSTRUCTION_SYNTHETIC_TEST_VERSION,R553_VERSION:"R553",R554_VERSION:"R554",R487_VERSION:"R487",CAMERA_DIRECTION_TEST_VERSION:"R393",SYNTHETIC_VIEW_TEST_VERSION:"R395",buildSyntheticCameras,runR393CameraDirectionAudit,buildR213GeometricCaseInput,buildSparseGeometricCaseInput,runR257ClinicalRoundTripTest,runR253ZeroDirectionRegression,getDefaultSyntheticTestConfig:function(){return cloneConfig(SYNTHETIC_TEST_CONFIG);},formatR257HumanReadableReport,buildSyntheticObservationSet,runR635MasterTabSparseRegression,runR639MasterRotationAngleSweep,runR1172_9_102PhysicalStrutLengthConstraintRegression,createSyntheticObservationPool,r553DefaultExtent,r553ApplyLineExtent,auditR487ObservationContract,runR487CleanObservationContractTest,SYNTHETIC_OBSERVATION_CODES};
 window.R257SyntheticObservationPoolAPI=Object.freeze({createSyntheticObservationPool,getDefaultSyntheticTestConfig:function(){return cloneConfig(SYNTHETIC_TEST_CONFIG);},SYNTHETIC_OBSERVATION_CODES});

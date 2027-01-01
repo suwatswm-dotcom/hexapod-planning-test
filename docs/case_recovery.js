@@ -255,6 +255,7 @@
         if (box) return box;
         box = document.createElement("div");
         box.id = "caseRecoveryEventHistoryR1074";
+        box.setAttribute("data-developer-diagnostic", "true");
         box.style.cssText = [
             "position:fixed", "left:8px", "right:8px", "bottom:8px", "z-index:2147483646",
             "max-height:38vh", "overflow:auto", "display:none", "padding:10px",
@@ -980,6 +981,9 @@
             panel.setAttribute("aria-live", "polite");
             document.body.appendChild(panel);
         }
+        // R1468: this mixed diagnostic/recovery monitor follows Developer Mode,
+        // but an explicit user dismissal must remain authoritative while ON.
+        panel.classList.add("developer-diagnostic");
         // A prior script instance may have marked the panel as built. Reuse it
         // only when its required DOM structure is still present; never trust the
         // marker alone because a second start() must not leave a text-only panel.
@@ -1136,11 +1140,15 @@
             document.body.appendChild(reopenButton);
         }
         closeButton.addEventListener("click", () => {
+            panel.dataset.userDismissed = "true";
             panel.style.display = "none";
+            reopenButton.dataset.reopenVisible = "true";
             reopenButton.style.display = "block";
         });
         reopenButton.addEventListener("click", () => {
+            delete panel.dataset.userDismissed;
             panel.style.display = "block";
+            delete reopenButton.dataset.reopenVisible;
             reopenButton.style.display = "none";
         });
 

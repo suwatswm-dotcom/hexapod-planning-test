@@ -19,6 +19,13 @@
   const wipSaveQueues = new Map();
   const CONFIG_STORAGE_KEY = 'orthopedic.supabaseCaseStorage.config.v1';
   function readSavedConfig() {
+    // R1515.1: deployment configuration is authoritative when present.
+    // Existing localStorage configuration remains a compatibility fallback for
+    // deployments that have not supplied APP_CONFIG.supabase.
+    const deployed = global.APP_CONFIG?.supabase;
+    if (deployed && typeof deployed.projectUrl === 'string' && typeof deployed.publishableKey === 'string' && deployed.projectUrl.trim() && deployed.publishableKey.trim()) {
+      return { url: deployed.projectUrl.trim().replace(/\/+$/, ''), publishableKey: deployed.publishableKey.trim(), source: 'deployment' };
+    }
     try {
       const value = JSON.parse(global.localStorage.getItem(CONFIG_STORAGE_KEY) || 'null');
       if (!value || typeof value.url !== 'string' || typeof value.publishableKey !== 'string' || !value.url || !value.publishableKey) return null;
@@ -828,10 +835,14 @@
     const session = data?.session || null;
     return { configured: true, signedIn: !!session, user: session?.user || null, client: c };
   }
-  function getSavedConfig() { return readSavedConfig(); }
+  function getSavedConfig() {
+    const config = readSavedConfig();
+    return config ? { url: config.url, publishableKey: config.publishableKey, source: config.source || 'saved' } : null;
+  }
   async function signIn({ url, publishableKey, email, password }) {
-    const projectUrl = String(url || '').trim().replace(/\/+$/, '');
-    const key = String(publishableKey || '').trim();
+    const deployed = global.APP_CONFIG?.supabase || {};
+    const projectUrl = String(url || deployed.projectUrl || '').trim().replace(/\/+$/, '');
+    const key = String(publishableKey || deployed.publishableKey || '').trim();
     if (!projectUrl || !key) throw fail('Supabase project URL and publishable/anon key are required.');
     const c = createClient(projectUrl, key);
     const { data, error } = await c.auth.signInWithPassword({ email: String(email || '').trim(), password: String(password || '') });

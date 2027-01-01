@@ -1,23 +1,34 @@
 /*
  * R1146.8 — Global Developer Diagnostics Manager
- * Read-only diagnostics UI. Does not modify CASE or persistence state.
+ * Developer-only diagnostics registry and UI. Modules are read-only by default;
+ * any mutating development action must be explicitly labeled and guarded.
  */
 (function () {
   "use strict";
 
-  if (window.DiagnosticsManager && window.DiagnosticsManager.build === "R1146.8") return;
+  if (window.DiagnosticsManager && window.DiagnosticsManager.build === "R1506") return;
 
-  const BUILD = "R1146.9";
+  const BUILD = "R1506";
   const MODE_KEY = "developerModeEnabled";
   const POSITION_KEY = "developerDiagnosticsPositionR1146";
   const SIZE_KEY = "developerDiagnosticsSizeR1146";
+  const GEOMETRY_KEY = "diagnosticGeometryEnabledR1467";
   const modules = new Map();
+  const lifecycle = new Set();
+  const subscriptions = new Set();
+  let lifecycleActive = false;
   let developerMode = false;
+  let diagnosticGeometryEnabled = false;
   let activeModule = "system-overview";
   let panel = null;
   let launcher = null;
   let collapsed = false;
+  let expandedHeight = null;
+  let collapseButton = null;
   let drag = null;
+  let resizeDrag = null;
+  let panelHeader = null;
+  let panelResizeGrip = null;
 
   function safeRead(key, fallback) {
     try {
@@ -46,9 +57,11 @@
     if (document.getElementById("r1146DiagnosticsStyles")) return;
     const style = el("style", { id: "r1146DiagnosticsStyles" });
     style.textContent = `
-      #r1146DevLauncher{position:fixed;right:14px;top:10px;z-index:2147483000;border:1px solid #64748b;border-radius:7px;background:#172033;color:#fff;padding:7px 11px;font:600 11px/1.2 system-ui;letter-spacing:.06em;cursor:pointer;box-shadow:0 2px 8px #0003}
-      #r1146DevPanel{position:fixed;right:14px;bottom:14px;width:min(390px,calc(100vw - 28px));height:min(560px,68vh);min-width:min(320px,calc(100vw - 16px));min-height:240px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);display:flex;flex-direction:column;z-index:2147482999;background:#111827;color:#e5e7eb;border:1px solid #64748b;border-radius:10px;box-shadow:0 8px 30px #0005; font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;overflow:hidden}
+      #r1146DevLauncher{position:fixed;right:14px;top:10px;z-index:2147483646;border:1px solid #64748b;border-radius:7px;background:#172033;color:#fff;padding:7px 11px;font:600 11px/1.2 system-ui;letter-spacing:.06em;cursor:pointer;box-shadow:0 2px 8px #0003}
+      #r1146DevPanel{position:fixed;right:14px;bottom:14px;width:min(390px,calc(100vw - 28px));height:min(560px,68vh);min-width:min(320px,calc(100vw - 16px));min-height:240px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);display:flex;flex-direction:column;z-index:2147483647;background:#111827;color:#e5e7eb;border:1px solid #64748b;border-radius:10px;box-shadow:0 8px 30px #0005; font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;overflow:hidden}
       #r1146DevPanel[hidden]{display:none}
+      #r1146DevPanel.r1146-collapsed{height:auto!important;min-height:0!important}
+      #r1146DevPanel.r1146-collapsed .r1146-body,#r1146DevPanel.r1146-collapsed .r1146-resize-grip{display:none!important}
       #r1146DevPanel .r1146-head{display:flex;flex:0 0 auto;align-items:center;gap:8px;padding:9px 10px;background:#1f2937;border-bottom:1px solid #475569;cursor:move;touch-action:none;user-select:none}
       #r1146DevPanel .r1146-heading{flex:1;font-weight:700;letter-spacing:.035em}
       #r1146DevPanel button{border:1px solid #64748b;border-radius:5px;background:#334155;color:#f8fafc;padding:4px 7px;font:inherit;cursor:pointer}
@@ -107,6 +120,78 @@
       host.append(row("CASE coordinator", "not available"));
     }
     host.append(el("div", { className: "r1146-note" }, "Read-only overview. No CASE data, images, annotations, or patient identifiers are displayed."));
+  }
+
+  function activateLifecycle() {
+    if (lifecycleActive) return;
+    lifecycleActive = true;
+    subscriptions.forEach(item => {
+      if (!item.active) { item.target.addEventListener(item.name, item.handler, item.options); item.active = true; }
+    });
+    lifecycle.forEach(record => {
+      if (record.active) return;
+      record.active = true;
+      try { record.definition.activate?.(); }
+      catch (error) { record.active = false; console.error("[R1506] Diagnostic activation failed:", error); }
+    });
+  }
+
+  function deactivateLifecycle() {
+    if (!lifecycleActive) return;
+    lifecycleActive = false;
+    subscriptions.forEach(item => {
+      if (item.active) { item.target.removeEventListener(item.name, item.handler, item.options); item.active = false; }
+    });
+    if (drag) { try { panelHeader?.releasePointerCapture?.(drag.pointerId); } catch (_) {} }
+    if (resizeDrag) { try { panelResizeGrip?.releasePointerCapture?.(resizeDrag.pointerId); } catch (_) {} }
+    drag = null; resizeDrag = null;
+    lifecycle.forEach(record => {
+      if (!record.active) return;
+      record.active = false;
+      try { record.definition.deactivate?.(); }
+      catch (error) { console.error("[R1506] Diagnostic deactivation failed:", error); }
+    });
+  }
+
+  function subscribe(target, name, handler, options) {
+    const item = { target: target || window, name, handler, options, active: false };
+    subscriptions.add(item);
+    if (lifecycleActive) { item.target.addEventListener(name, handler, options); item.active = true; }
+    return () => {
+      if (item.active) item.target.removeEventListener(name, handler, options);
+      subscriptions.delete(item);
+    };
+  }
+
+  function registerLifecycle(definition) {
+    if (!definition || (typeof definition.activate !== "function" && typeof definition.deactivate !== "function")) return false;
+    const record = {
+      definition,
+      name: definition.name || "unnamed-lifecycle",
+      kind: definition.kind || "lifecycle",
+      active: false
+    };
+    lifecycle.add(record);
+    if (lifecycleActive) {
+      record.active = true;
+      try { definition.activate?.(); }
+      catch (error) { record.active = false; console.error("[R1506] Diagnostic activation failed:", error); }
+    }
+    return () => {
+      if (record.active) { record.active = false; try { definition.deactivate?.(); } catch (_) {} }
+      lifecycle.delete(record);
+    };
+  }
+
+  function getLifecycleDiagnostics() {
+    const records = Array.from(lifecycle);
+    return {
+      registered: records.length,
+      active: records.filter(record => record.active).length,
+      observers: records.filter(record => record.kind === "observer").map(record => ({ name: record.name, connected: record.active })),
+      subscriptionsRegistered: subscriptions.size,
+      subscriptionsActive: Array.from(subscriptions).filter(item => item.active).length
+    };
   }
 
   function register(definition) {
@@ -217,34 +302,75 @@
     safeWrite(SIZE_KEY, JSON.stringify({ width: rect.width, height: rect.height }));
   }
 
+  function applyDeveloperModeClass() {
+    if (document.body) document.body.classList.toggle("developer-mode", developerMode);
+    if (document.documentElement) document.documentElement.dataset.developerMode = developerMode ? "on" : "off";
+  }
+
+  function emitDiagnosticState() {
+    applyDeveloperModeClass();
+    window.dispatchEvent(new CustomEvent("developer-mode-changed", { detail: { enabled: developerMode } }));
+    window.dispatchEvent(new CustomEvent("diagnostic-geometry-changed", { detail: { enabled: developerMode && diagnosticGeometryEnabled } }));
+    try { window.applyXrayDeveloperModeVisibility?.(); } catch (_) {}
+    document.querySelectorAll("iframe").forEach(frame => {
+      try { frame.contentWindow?.syncCentralDiagnosticVisibility?.(); } catch (_) {}
+    });
+  }
+
+  function setDiagnosticGeometryEnabled(enabled) {
+    diagnosticGeometryEnabled = enabled === true;
+    safeWrite(GEOMETRY_KEY, diagnosticGeometryEnabled ? "true" : "false");
+    emitDiagnosticState();
+    return diagnosticGeometryEnabled;
+  }
+
   function createUI() {
     if (launcher || !document.body) return;
     addStyles();
-    launcher = el("button", { id: "r1146DevLauncher", type: "button", title: "Toggle Developer Mode" }, "DEVELOPER MODE · OFF");
-    launcher.addEventListener("click", toggleDeveloperMode);
+    launcher = document.getElementById("r1146DevLauncher");
+    if (!launcher) {
+      launcher = el("button", { id: "r1146DevLauncher", type: "button", title: "Toggle Developer Mode" }, "DEVELOPER MODE · OFF");
+      launcher.addEventListener("click", toggleDeveloperMode);
+      document.body.appendChild(launcher);
+    }
     launcher.addEventListener("pointerdown", () => window.DiagnosticWindowManager?.focusGlobal?.(launcher));
-    document.body.appendChild(launcher);
 
     panel = el("section", { id: "r1146DevPanel", role: "region", "aria-label": "Developer diagnostics", hidden: true });
     panel.addEventListener("pointerdown", () => window.DiagnosticWindowManager?.focusGlobal?.(panel));
     const header = el("div", { className: "r1146-head" });
+    panelHeader = header;
     const heading = el("div", { className: "r1146-heading" }, "SYSTEM OVERVIEW · " + BUILD);
-    const collapse = el("button", { type: "button", title: "Collapse or expand diagnostics" }, "—");
+    collapseButton = el("button", { type: "button", title: "Collapse or expand diagnostics", "aria-expanded": "true" }, "−");
     const close = el("button", { type: "button", title: "Close diagnostics" }, "×");
-    collapse.addEventListener("click", () => {
-      collapsed = !collapsed;
-      panel.querySelector(".r1146-body").hidden = collapsed;
-      collapse.textContent = collapsed ? "+" : "—";
+    collapseButton.addEventListener("click", () => {
+      const body = panel.querySelector(".r1146-body");
+      if (!collapsed) {
+        expandedHeight = panel.getBoundingClientRect().height;
+        collapsed = true;
+        panel.classList.add("r1146-collapsed");
+        body.hidden = true;
+        collapseButton.textContent = "+";
+        collapseButton.title = "Expand diagnostics";
+        collapseButton.setAttribute("aria-expanded", "false");
+      } else {
+        collapsed = false;
+        panel.classList.remove("r1146-collapsed");
+        body.hidden = false;
+        if (Number.isFinite(expandedHeight) && expandedHeight > 0) panel.style.height = expandedHeight + "px";
+        collapseButton.textContent = "−";
+        collapseButton.title = "Collapse diagnostics";
+        collapseButton.setAttribute("aria-expanded", "true");
+      }
     });
     close.addEventListener("click", () => { panel.hidden = true; });
-    header.append(heading, collapse, close);
+    header.append(heading, collapseButton, close);
     const body = el("div", { className: "r1146-body" });
     const resizeGrip = el("div", { className: "r1146-resize-grip", role: "separator", "aria-label": "Resize diagnostics panel", tabindex: 0, title: "Drag to resize" });
+    panelResizeGrip = resizeGrip;
     panel.append(header, body, resizeGrip);
     document.body.appendChild(panel);
     restorePosition();
 
-    let resizeDrag = null;
     resizeGrip.addEventListener("pointerdown", event => {
       const rect = panel.getBoundingClientRect();
       resizeDrag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, width: rect.width, height: rect.height };
@@ -292,16 +418,24 @@
     };
     header.addEventListener("pointerup", stopDrag);
     header.addEventListener("pointercancel", stopDrag);
-    window.addEventListener("resize", () => {
+    registerLifecycle({ name: "manager-panel-resize", kind: "listener", activate() { window.addEventListener("resize", onPanelResize); }, deactivate() { window.removeEventListener("resize", onPanelResize); drag = null; } });
+  }
+
+  function onPanelResize() {
       if (!panel || panel.hidden) return;
       const rect = panel.getBoundingClientRect();
       panel.style.width = Math.min(rect.width, innerWidth - 16) + "px";
-      panel.style.height = Math.min(rect.height, innerHeight - 16) + "px";
+      // While collapsed, keep the compact header height and preserve the
+      // last expanded height instead of persisting the collapsed dimensions.
+      if (!collapsed) {
+        panel.style.height = Math.min(rect.height, innerHeight - 16) + "px";
+        saveSize();
+      } else if (Number.isFinite(expandedHeight)) {
+        expandedHeight = Math.min(expandedHeight, innerHeight - 16);
+      }
       const minVisibleX = 80;
       panel.style.left = Math.max(minVisibleX - panel.offsetWidth, Math.min(rect.left, innerWidth - minVisibleX)) + "px";
       panel.style.top = Math.max(0, Math.min(rect.top, innerHeight - 44)) + "px";
-      saveSize();
-    });
   }
 
   function open(moduleId) {
@@ -309,8 +443,9 @@
     if (moduleId && modules.has(moduleId)) activeModule = moduleId;
     panel.hidden = false;
     collapsed = false;
+    panel.classList.remove("r1146-collapsed");
     panel.querySelector(".r1146-body").hidden = false;
-    panel.querySelector(".r1146-head button").textContent = "—";
+    if (collapseButton) { collapseButton.textContent = "−"; collapseButton.title = "Collapse diagnostics"; collapseButton.setAttribute("aria-expanded", "true"); }
     renderPanel();
     return true;
   }
@@ -321,10 +456,16 @@
     launcher.textContent = developerMode ? "DEVELOPER MODE · ON" : "DEVELOPER MODE · OFF";
     launcher.setAttribute("aria-pressed", String(developerMode));
     if (developerMode) {
+      activateLifecycle();
+      window.DiagnosticWindowManager?.setEnabled?.(true);
       open("system-overview");
       window.DiagnosticWindowManager?.focusGlobal?.(panel);
-    } else panel.hidden = true;
-    window.dispatchEvent(new CustomEvent("developer-mode-changed", { detail: { enabled: developerMode } }));
+    } else {
+      panel.hidden = true;
+      window.DiagnosticWindowManager?.setEnabled?.(false);
+      deactivateLifecycle();
+    }
+    emitDiagnosticState();
   }
 
   register({ id: "system-overview", title: "SYSTEM OVERVIEW", category: "Development", render: overviewRender });
@@ -332,11 +473,31 @@
   window.DiagnosticsManager = {
     build: BUILD,
     register,
+    subscribe,
+    registerLifecycle,
+    setDeveloperMode(enabled) {
+      const next = enabled === true;
+      if (developerMode === next) return developerMode;
+      developerMode = next;
+      safeWrite(MODE_KEY, developerMode ? "true" : "false");
+      if (launcher) { launcher.textContent = developerMode ? "DEVELOPER MODE · ON" : "DEVELOPER MODE · OFF"; launcher.setAttribute("aria-pressed", String(developerMode)); }
+      if (developerMode) {
+        activateLifecycle(); window.DiagnosticWindowManager?.setEnabled?.(true); open("system-overview");
+      } else {
+        if (panel) panel.hidden = true;
+        window.DiagnosticWindowManager?.setEnabled?.(false); deactivateLifecycle();
+      }
+      emitDiagnosticState();
+      return developerMode;
+    },
     open,
     close: () => { if (panel) panel.hidden = true; },
     toggleDeveloperMode,
     isDeveloperModeEnabled: () => developerMode,
+    isDiagnosticGeometryEnabled: () => developerMode && diagnosticGeometryEnabled,
+    setDiagnosticGeometryEnabled,
     getModules: () => Array.from(modules.values()).map(({ id, title, category }) => ({ id, title, category })),
+    getLifecycleDiagnostics,
     getModule: id => modules.get(id) || null,
     refresh: refreshIfOpen
   };
@@ -345,16 +506,21 @@
     if (developerMode && panel && !panel.hidden) renderPanel();
     if (window.DiagnosticWindowManager?.refresh) window.DiagnosticWindowManager.refresh();
   }
-  ["application-operating-mode-changed", "case-change-diagnostics-updated", "workspace-changed", "connected-case-autosave-status", "supabase-wip-save-diagnostic", "DOMContentLoaded"].forEach(name => {
-    window.addEventListener(name, refreshIfOpen);
+  ["application-operating-mode-changed", "case-change-diagnostics-updated", "workspace-changed", "connected-case-autosave-status", "supabase-wip-save-diagnostic"].forEach(name => {
+    subscribe(window, name, refreshIfOpen);
   });
 
   function init() {
     createUI();
-    developerMode = safeRead(MODE_KEY, "false") === "true";
+    // Read legacy preference only for migration awareness; every reload starts OFF.
+    safeRead(MODE_KEY, "false");
+    developerMode = false;
+    safeWrite(MODE_KEY, "false");
+    diagnosticGeometryEnabled = safeRead(GEOMETRY_KEY, "false") === "true";
     launcher.textContent = developerMode ? "DEVELOPER MODE · ON" : "DEVELOPER MODE · OFF";
     launcher.setAttribute("aria-pressed", String(developerMode));
-    if (developerMode) open("system-overview");
+    panel.hidden = true;
+    emitDiagnosticState();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
   else init();

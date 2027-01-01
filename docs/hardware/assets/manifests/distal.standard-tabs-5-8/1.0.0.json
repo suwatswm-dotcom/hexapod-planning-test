@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "1.0.0",
+  "assetId": "asset.ring.distal.standard-tabs.5-8",
+  "revision": "1.0.0",
+  "displayName": "Distal provisional 5/8 ring \u2014 three-standard-tab layout",
+  "componentRef": {
+    "componentId": "project.ring.five-eighths-provisional",
+    "revision": "1.0.0"
+  },
+  "status": "draft",
+  "roles": {
+    "default": {
+      "uri": "models/rings/distal-standard-5-8-v1.glb",
+      "format": "glb",
+      "sha256": "cb3597be53d80d75e8e9973ad1fdb35ba39d88efc6a250803189843050a9bc86"
+    }
+  },
+  "coordinateFrame": {
+    "frameId": "distal-ring-asset-local-v1",
+    "handedness": "right",
+    "lengthUnit": "m",
+    "upAxis": "Y",
+    "forwardAxis": "Z"
+  },
+  "assetToComponent": {
+    "targetFrameId": "project-ring-component-frame-v1",
+    "matrixLayout": "column-major",
+    "matrix": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "scene": {
+    "rootNodeName": "OpenFiveEighthsRing",
+    "movingParts": []
+  },
+  "provenance": {
+    "sourceType": "project-created",
+    "description": "Provisional 5/8 open ring derived from the accepted unified full-ring GLB. Eleven consecutive 99 mm ring-hole positions centred opposite the master-tab direction are removed; tab regions and remaining hole geometry are retained. Opening boundary is halfway between the adjacent retained and removed hole positions.",
+    "sourceReference": "R1172.9.83; project unified ring GLB"
+  },
+  "validation": {
+    "status": "not-validated",
+    "validatorVersion": "R1172.9.83-geometry-audit",
+    "checks": [
+      "GLB loads and is readable",
+      "Mesh is watertight and winding-consistent",
+      "37 of 48 ring-hole positions retained; 11 removed",
+      "Master-tab and standard-tab regions retained",
+      "Geometry remains provisional pending user visual review and physical dimension verification"
+    ]
+  }
+}

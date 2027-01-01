@@ -1,0 +1,92 @@
+{
+  "schemaVersion": "1.0.0",
+  "assetId": "asset.strut.standard.visual-prototype-v3",
+  "revision": "1.0.1",
+  "displayName": "Standard strut visual prototype V3",
+  "componentRef": {
+    "componentId": "project.strut.standard-visual-prototype",
+    "revision": "1.0.0"
+  },
+  "status": "draft",
+  "roles": {
+    "default": {
+      "uri": "models/struts/standard-v3/1.0.1/strut.glb",
+      "format": "glb",
+      "sha256": "ac60161fe844c35ffd877dab4e3b51d2b27c8fa9a47a1b826083b4a4ca94a31e"
+    }
+  },
+  "coordinateFrame": {
+    "frameId": "standard-strut-v3-asset-local-v2",
+    "handedness": "right",
+    "lengthUnit": "m",
+    "upAxis": "Y",
+    "forwardAxis": "Z",
+    "longitudinalAxis": "-Y",
+    "sourceLongitudinalAxis": "+Z",
+    "bakedAssetRotation": "+90 degrees about X (H5.5.18 reference orientation)"
+  },
+  "assetToComponent": {
+    "targetFrameId": "project-standard-strut-visual-frame-v1",
+    "matrixLayout": "column-major",
+    "matrix": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "scene": {
+    "rootNodeName": "Scene",
+    "movingParts": []
+  },
+  "anchors": [
+    {
+      "anchorId": "proximal-hinge-centre",
+      "position": [
+        0,
+        -0.0044,
+        0
+      ],
+      "frameId": "standard-strut-v3-asset-local-v2"
+    },
+    {
+      "anchorId": "distal-hinge-centre",
+      "position": [
+        0,
+        -0.1552,
+        0
+      ],
+      "frameId": "standard-strut-v3-asset-local-v2"
+    }
+  ],
+  "provenance": {
+    "sourceType": "project-created-visual-prototype",
+    "description": "Standard Strut Visual Prototype V3. Visual integration asset only; detailed dimensions, internal construction and manufacturer geometry are not validated. Existing viewer adapter normalizes the 150.8 mm hinge-centre interval to the 112 mm graphical strut contract. Revision 1.0.1 bakes the H5.5.18 +90 degree X presentation rotation into geometry; hinge anchors are transformed consistently. The resulting longitudinal axis is local -Y.",
+    "sourceReference": "Standard Strut Visual Prototype V3 revision 1.0.0; H5.5.18 +90 degree X reference transform"
+  },
+  "validation": {
+    "status": "not-validated",
+    "validatorVersion": "H5.5.21-asset-bake",
+    "checks": [
+      "Source GLB scene and all 126 geometry nodes loaded successfully",
+      "Applied exact +90 degree rotation about local X to all scene geometry and node transforms",
+      "Bounding-box long axis changed from +Z to -Y",
+      "Both hinge-centre anchors transformed by the same rotation",
+      "Materials and 126 named geometry nodes retained by GLB round-trip export",
+      "Browser visual validation pending",
+      "Browser runtime validation pending; status uses accepted manifest enum value not-validated"
+    ]
+  }
+}

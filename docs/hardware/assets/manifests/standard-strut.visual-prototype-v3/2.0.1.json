@@ -1,0 +1,107 @@
+{
+  "schemaVersion": "1.0.0",
+  "assetId": "asset.strut.standard.visual-prototype-v3",
+  "revision": "2.0.1",
+  "displayName": "Standard strut visual prototype V3",
+  "componentRef": {
+    "componentId": "project.strut.standard-visual-prototype",
+    "revision": "1.0.0"
+  },
+  "status": "draft",
+  "roles": {
+    "default": {
+      "uri": "models/struts/standard-v3/2.0.1/strut.glb",
+      "format": "glb",
+      "sha256": "c6ff3a27d74ef37ca2be7057d77304fbb22864971e4242ba9f66ab53d3498fad"
+    }
+  },
+  "coordinateFrame": {
+    "frameId": "standard-strut-v3-viewer-native-v2-0-1",
+    "handedness": "right",
+    "lengthUnit": "m",
+    "upAxis": "Y",
+    "forwardAxis": "Z",
+    "longitudinalAxis": "+Y",
+    "sourceLongitudinalAxis": "+Y after end-for-end transform",
+    "bakedAssetRotation": "Rigid 180-degree rotation about local X with Y reflection about midpoint 0.1596 m; final local +Y runs from original distal knob/collar end to original proximal hinge end."
+  },
+  "assetToComponent": {
+    "targetFrameId": "project-standard-strut-visual-frame-v1",
+    "matrixLayout": "column-major",
+    "matrix": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "scene": {
+    "rootNodeName": "Scene",
+    "movingParts": []
+  },
+  "anchors": [
+    {
+      "anchorId": "proximal-hinge-centre",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "frameId": "standard-strut-v3-viewer-native-v2-0-1"
+    },
+    {
+      "anchorId": "distal-hinge-centre",
+      "position": [
+        0,
+        0.1508,
+        0
+      ],
+      "frameId": "standard-strut-v3-viewer-native-v2-0-1"
+    }
+  ],
+  "provenance": {
+    "sourceType": "project-created-visual-prototype",
+    "description": "Revision 2.0.1 corrects TEST160: the complete TEST160 node transforms are composed with a rigid 180-degree rotation about X and translation +0.235 m in Y. This maps y_new=0.235-y_old and z_new=-z_old. It moves the original distal blue adjustment knob and silver locking collar to the proximal end while retaining the 150.8 mm hinge-centre separation. Geometry is not rescaled or deformed. Mechanical interchangeability and browser appearance require validation.",
+    "sourceReference": "Standard Strut V3 revision 2.0.0 / TEST160"
+  },
+  "validation": {
+    "status": "not-validated",
+    "validatorVersion": "H5.5.30-TEST161-transform-audit",
+    "checks": [
+      "Applied global rigid 180-degree X rotation to every child node transform",
+      "Expected proximal anchor at local Y=0 (original distal hinge centre)",
+      "Expected distal anchor at local Y=150.8 mm (original proximal hinge centre)",
+      "Blue adjustment knob and silver locking collar moved to proximal end by component-coordinate audit",
+      "Browser visual confirmation pending",
+      "Mechanical interchangeability not established"
+    ]
+  },
+  "assetRevision": "2.0.1",
+  "coordinateContract": {
+    "longitudinalAxis": "local +Y proximal-to-distal",
+    "proximalAnchorMm": [
+      0,
+      0,
+      0
+    ],
+    "distalAnchorMm": [
+      0,
+      150.8,
+      0
+    ],
+    "runtimeOrientationCorrectionRequired": false,
+    "orientationBakedIntoGlb": true
+  }
+}

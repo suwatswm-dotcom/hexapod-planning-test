@@ -24,6 +24,7 @@ Purpose:
         if (panel && panel.isConnected) return panel;
         panel = document.createElement('details');
         panel.id = 'r1172ModeSwitchTimingPanel';
+        panel.setAttribute('data-developer-diagnostic', 'true');
         panel.open = true;
         panel.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:2147483000;width:min(440px,calc(100vw - 24px));max-height:42vh;overflow:auto;background:#fff;color:#111827;border:2px solid #475569;border-radius:8px;padding:8px 10px;box-shadow:0 4px 18px rgba(0,0,0,.24);font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;';
         const summary = document.createElement('summary');
@@ -170,6 +171,10 @@ function r914BuildDefaultCase(existingCase){
     const now = new Date().toISOString();
     const planner = existingCase?.metadata?.planner || "Analysis";
     return {
+        // R1466: the new-case example data below are the default RIGHT tibia
+        // case, so laterality must identify that same example from first load.
+        // Users may change it or replace the example values with reconstruction data.
+        laterality: "right",
         metadata: {
             version: 1,
             case_name: "Demo Case xz",
@@ -203,8 +208,6 @@ function r914BuildDefaultCase(existingCase){
             hardware: "Hexapod",
             proximal_ring_diameter: 180,
             distal_ring_diameter: 180,
-            strut_size: "M",
-            master_tab_position: "standard",
             initial_strut_lengths: [146, 155, 179, 132, 180, 141]
         },
         mounting: {
@@ -213,7 +216,8 @@ function r914BuildDefaultCase(existingCase){
             lat_offset: { value: 34, direction: "posterior" },
             lat_tilt: { value: 11, direction: "distal" },
             axial_offset: { value: 46, direction: "proximal" },
-            master_rotation: { value: 5, direction: "internal" }
+            master_rotation: { value: 5, direction: "internal" },
+            reference_role: "PROXIMAL"
         },
         parameters: {
             ANCHOR_RADIUS: 113.5,
@@ -265,6 +269,10 @@ async function initializeR914NewCaseButton(){
             ? window.beginCaseTransition("New Case: browser CASE plus AP/LAT reset") : null;
         try {
             const freshCase = r914BuildDefaultCase(previousCase);
+            if (typeof window.initializeFactoryDefaultCaseHardware !== "function") {
+                throw new Error("Canonical default hardware initializer is unavailable.");
+            }
+            window.initializeFactoryDefaultCaseHardware(freshCase);
             window.currentCase = freshCase;
             if (typeof syncCurrentCase !== "function") throw new Error("syncCurrentCase() is unavailable; default CASE was not committed.");
             caseCommitAttempted = true;
@@ -407,6 +415,8 @@ window.resetActiveCaseForModeSwitch = async function(reason){
         const fresh = typeof r914BuildDefaultCase === 'function' ? r914BuildDefaultCase(null) : null;
         detail('Mode boundary · build default CASE', phaseStarted);
         if (!fresh) throw new Error('Default CASE builder is unavailable.');
+        if (typeof window.initializeFactoryDefaultCaseHardware !== 'function') throw new Error('Canonical default hardware initializer is unavailable.');
+        window.initializeFactoryDefaultCaseHardware(fresh);
         fresh.frame.hardware = 'Hexapod';
         fresh.metadata.case_name = 'New Case';
 
@@ -456,7 +466,7 @@ window.resetActiveCaseForModeSwitch = async function(reason){
     }
 };
 
-// R1143 — Connected-first, mutually exclusive mode panels with automatic transitions.
+// R1143/R1515.14 — Mode transitions retained; card visibility is centralized in account.js.
 function initializeOperatingModeControls(){
     const standaloneEnabled = window.APP_FEATURES?.standaloneModeEnabled === true;
     const standaloneCard=document.getElementById('r1141OperatingModeCard');
@@ -494,8 +504,8 @@ function initializeOperatingModeControls(){
         const connectedOptions=!!showConnected?.checked;
         const canEnterStandalone=(mode==='signed-out' || mode==='connected');
         if(button) button.disabled=!(ready && !!ack?.checked && !pending && canEnterStandalone);
-        if(cloudCard) cloudCard.hidden=(mode==='standalone' && !connectedOptions);
-        if(standaloneCard) standaloneCard.hidden=(mode!=='standalone' && !standaloneOptions);
+        // R1515.14: card visibility is owned centrally by account.js from the
+        // authoritative operating mode; legacy checkbox options no longer gate cards.
         if(showStandalone){showStandalone.checked=standaloneOptions;showStandalone.disabled=!standaloneEnabled || pending || mode==='standalone';}
         if(showConnected){showConnected.checked=connectedOptions;showConnected.disabled=pending || mode!=='standalone';}
         // Highlight only the active mode heading, leaving the surrounding cards neutral.
@@ -619,16 +629,45 @@ function initializePortableCaseFileControls(){
 
     if (saveButton) {
         saveButton.addEventListener("click", async () => {
+            // R1514 — ask for the portable ZIP filename before any save work begins.
+            // Keep the familiar patient/case/date suggestion, but let the user edit it.
+            const caseData = window.currentCase || {};
+            const patientCandidates = [
+                caseData.patient?.patient_name,
+                caseData.metadata?.patient_name,
+                caseData.patient?.patient_id,
+                caseData.metadata?.patient_id
+            ].map(value => String(value ?? "").trim());
+            const patientText = patientCandidates.find(value => value && !/^(enter\s*(name|id)|patient\s*(name|id)|unknown|n\/a)$/i.test(value)) || "UnknownPatient";
+            const safeSuggestedPart = value => String(value || "case").normalize("NFKC")
+                .replace(/[\\/:*?"<>|]/g, "_")
+                .replace(/[\u0000-\u001F\u007F]/g, "")
+                .replace(/\s+/g, "_").replace(/_+/g, "_")
+                .replace(/^[_.]+|[_.]+$/g, "").slice(0, 80) || "case";
+            const casePart = window.CaseFileService?.archive?.safeStem
+                ? window.CaseFileService.archive.safeStem(caseData.metadata?.case_name || "case")
+                : safeSuggestedPart(caseData.metadata?.case_name || "case");
+            const suggestedName = `${safeSuggestedPart(patientText)}_${casePart}_${new Date().toISOString().slice(0, 10)}_case-bundle.zip`;
+            const enteredName = window.prompt("Save portable case ZIP as:", suggestedName);
+            if (enteredName === null) {
+                setStatus("R1514 — SAVE CANCELLED · No portable file was created.");
+                return;
+            }
+            const fileName = String(enteredName).trim();
+            if (!fileName) {
+                setStatus("R1514 — SAVE CANCELLED · A filename is required. No portable file was created.");
+                return;
+            }
             if (openButton) openButton.disabled = true;
             saveButton.disabled = true;
             try {
-                setStatus("R887 — SAVING · Flushing AP/LAT autosave and building portable ZIP…");
-                const saved = await window.CaseFileService.saveCaseToDevice();
+                setStatus("R1514 — SAVING · Flushing AP/LAT autosave and building portable ZIP…");
+                const saved = await window.CaseFileService.saveCaseToDevice({ fileName });
                 setStatus(saved
-                    ? "R887 — PORTABLE FILE SAVED · ZIP download initiated. Check device downloads."
-                    : "R887 — SAVE NOT COMPLETED · No successful portable ZIP export was reported.");
+                    ? "R1514 — PORTABLE FILE SAVED · ZIP download initiated. Check device downloads."
+                    : "R1514 — SAVE NOT COMPLETED · No successful portable ZIP export was reported.");
             } catch (error) {
-                setStatus("R887 — SAVE FAILED · " + (error && error.message ? error.message : String(error)));
+                setStatus("R1514 — SAVE FAILED · " + (error && error.message ? error.message : String(error)));
             } finally {
                 if (openButton) openButton.disabled = false;
                 saveButton.disabled = false;
@@ -814,8 +853,63 @@ function initializeSupabaseCaseStorageControls(){
             void deactivateConnectedAutosave('operating mode changed');
         }
     });
+    function syncCloudCaseListSelection(){
+        const select=$('supabaseCaseSelect');
+        const panel=$('supabaseCaseListPanel');
+        if(!select || !panel) return;
+        for(const item of panel.querySelectorAll('[data-cloud-case-id]')){
+            const selected=item.getAttribute('data-cloud-case-id')===select.value;
+            item.setAttribute('aria-selected',selected?'true':'false');
+            item.classList.toggle('is-selected',selected);
+        }
+    }
+    function renderCloudCaseList(rows){
+        const panel=$('supabaseCaseListPanel');
+        const select=$('supabaseCaseSelect');
+        if(!panel || !select) return;
+        panel.replaceChildren();
+        if(!rows.length){
+            const empty=document.createElement('div');
+            empty.className='cloud-case-list-empty';
+            empty.textContent='No saved cloud cases were found for this account.';
+            panel.appendChild(empty);
+            return;
+        }
+        if(panel.dataset.r151516Bound!=='1'){
+            panel.dataset.r151516Bound='1';
+            panel.addEventListener('click',event=>{
+                const item=event.target.closest('[data-cloud-case-id]');
+                if(!item || !panel.contains(item)) return;
+                const current=$('supabaseCaseSelect');
+                if(!current) return;
+                current.value=item.getAttribute('data-cloud-case-id')||'';
+                current.dispatchEvent(new Event('change',{bubbles:true}));
+            });
+        }
+        const header=document.createElement('div');
+        header.className='cloud-case-row cloud-case-header';
+        header.style.cssText='display:grid;grid-template-columns:minmax(110px,1.1fr) minmax(120px,1.4fr) minmax(64px,.55fr) minmax(145px,1fr);gap:10px;font-weight:700;background:#eef2f7;position:sticky;top:0;z-index:2;';
+        header.setAttribute('aria-hidden','true');
+        for(const label of ['Patient','Case','Revision','Updated']){
+            const cell=document.createElement('span'); cell.textContent=label; header.appendChild(cell);
+        }
+        panel.appendChild(header);
+        for(const row of rows){
+            const item=document.createElement('button');
+            item.type='button'; item.className='cloud-case-row';
+            item.style.cssText='display:grid;grid-template-columns:minmax(110px,1.1fr) minmax(120px,1.4fr) minmax(64px,.55fr) minmax(145px,1fr);gap:10px;align-items:center;width:100%;';
+            item.setAttribute('role','option'); item.setAttribute('data-cloud-case-id',row.id);
+            item.setAttribute('aria-selected',row.id===select.value?'true':'false');
+            const values=[row.patient_name||'Unnamed patient',row.case_name||'Unnamed case',row.current_revision_number!=null?`R${row.current_revision_number}`:(row.current_revision_id?'Revision unknown':'—'),row.updated_at?new Date(row.updated_at).toLocaleString():'Date unknown'];
+            values.forEach((value,index)=>{const cell=document.createElement('span');cell.className=index===0?'cloud-case-patient-cell':(index===1?'cloud-case-name':'cloud-case-meta');cell.textContent=String(value);item.appendChild(cell);});
+            panel.appendChild(item);
+        }
+        syncCloudCaseListSelection();
+    }
+    // R1515.16: render owner-scoped cloud rows into the visible scroll panel.
     async function refreshList(){
         const rows=await api().listCases();
+        rows.sort((a,b)=>String(a.patient_name||'').localeCompare(String(b.patient_name||''),undefined,{sensitivity:'base'}) || (Date.parse(b.updated_at||'')||0)-(Date.parse(a.updated_at||'')||0));
         const select=$('supabaseCaseSelect');
         let previous=select.value;
         if(!previous){try{previous=localStorage.getItem('orthopedic.supabaseCaseStorage.selectedCaseId.v1')||'';}catch(_){}}
@@ -832,6 +926,8 @@ function initializeSupabaseCaseStorageControls(){
         }
         select._r924Rows=rows;
         if(rows.some(row=>row.id===previous)) select.value=previous;
+        renderCloudCaseList(rows);
+        syncCloudCaseListSelection();
         try { if(select.value) localStorage.setItem('orthopedic.supabaseCaseStorage.selectedCaseId.v1',select.value); } catch (_) {}
         setStatus(`SIGNED IN · ${rows.length} cloud case(s) visible to this account. Select a case to save a new revision or open it.`);
         return rows;
@@ -896,6 +992,8 @@ function initializeSupabaseCaseStorageControls(){
         const fresh=typeof r914BuildDefaultCase==='function'?r914BuildDefaultCase(null):null;
         detail('Cloud context · build target CASE',phaseStarted);
         if(!fresh)throw new Error('Clean CASE initializer is unavailable; refusing to carry the previous case forward.');
+        if(typeof window.initializeFactoryDefaultCaseHardware!=='function')throw new Error('Canonical default hardware initializer is unavailable.');
+        window.initializeFactoryDefaultCaseHardware(fresh);
         fresh.metadata.case_name=row.case_name;
         fresh.metadata.cloud_case_id=row.id;
         fresh.frame.hardware='Hexapod';
@@ -985,6 +1083,7 @@ function initializeSupabaseCaseStorageControls(){
         }
     }
     $('supabaseCaseSelect')?.addEventListener('change',async()=>{
+        syncCloudCaseListSelection();
         const generation=++cloudCaseSwitchGeneration;
         try { const id=$('supabaseCaseSelect')?.value||''; if(id) localStorage.setItem('orthopedic.supabaseCaseStorage.selectedCaseId.v1',id); else localStorage.removeItem('orthopedic.supabaseCaseStorage.selectedCaseId.v1'); } catch (_) {}
         const row=selectedRow();

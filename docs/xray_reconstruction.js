@@ -63,23 +63,18 @@ function r905RuntimeDiagnosticLines(){
 
 
 /* =========================================================
-   R628 — PRODUCTION DETERMINE INTEGRATION / DEVELOPER DIAGNOSTIC MODE
-   ---------------------------------------------------------
-   Production is the default. The application bootstrap may explicitly set
-   window.XRAY_DEVELOPER_MODE = true before entering the X-ray workspace.
-   This controls visibility only; observation and reconstruction functions
-   remain shared. It does not provide an access-control/security boundary.
+   R1467 — CENTRAL DEVELOPER MODE VISIBILITY
+   X-ray engineering controls follow the application-wide DiagnosticsManager.
+   This is presentation-only; it does not change reconstruction or CASE logic.
    ========================================================= */
 function applyXrayDeveloperModeVisibility(){
-    const developerMode = window.XRAY_DEVELOPER_MODE === true;
+    const developerMode = window.DiagnosticsManager?.isDeveloperModeEnabled?.() === true;
+    window.XRAY_DEVELOPER_MODE = developerMode; // read-only compatibility mirror
     const diagnostics = document.getElementById("xrayDeveloperDiagnostics");
     if(diagnostics){
         diagnostics.hidden = !developerMode;
         diagnostics.setAttribute("aria-hidden", developerMode ? "false" : "true");
     }
-
-    // R627: legacy panels are now grouped inside the developer diagnostics section.
-    // Keep individual hidden state explicit as well as the parent wrapper.
     [
         "xrayDeveloperClinicalMetadataPanel",
         "xrayDeveloperViewIdentityPanel",
@@ -91,31 +86,11 @@ function applyXrayDeveloperModeVisibility(){
             panel.setAttribute("aria-hidden", developerMode ? "false" : "true");
         }
     });
-
-    const toggle = document.getElementById("xrayDeveloperModeToggle");
-    if(toggle) toggle.checked = developerMode;
-    const modeStatus = document.getElementById("xrayDeveloperModeStatus");
-    if(modeStatus) modeStatus.textContent = developerMode
-        ? "Developer mode · diagnostics visible"
-        : "Production mode · diagnostics hidden";
-
     const production = document.getElementById("xrayProductionWorkflow");
     if(production) production.setAttribute("data-xray-mode", developerMode ? "developer" : "production");
 }
 
-function bindXrayDeveloperModeToggle(){
-    if(window.__xrayDeveloperModeToggleBound) return;
-    window.__xrayDeveloperModeToggleBound = true;
-    // Delegation is required because the workspace fragment is injected later.
-    document.addEventListener("change", function(event){
-        const toggle = event.target;
-        if(!toggle || toggle.id !== "xrayDeveloperModeToggle") return;
-        window.XRAY_DEVELOPER_MODE = toggle.checked === true;
-        applyXrayDeveloperModeVisibility();
-    });
-}
-
-bindXrayDeveloperModeToggle();
+window.addEventListener("developer-mode-changed", applyXrayDeveloperModeVisibility);
 
 /* =========================================================
    Workspace initialization
@@ -643,7 +618,22 @@ window.r1131CaptureCurrentXrayRecord = async function(view){
    + renderer-neutral observations. R1104 captures directly from the iframe APIs;
    it does not flush or read per-view persistence.
    ========================================================= */
-async function exportCaseBundleFromWorkspace(){
+function r1514PortableZipFileName(requestedName, fallbackName){
+    const requested = String(requestedName ?? "").trim();
+    const source = requested || String(fallbackName || "case");
+    let stem = source.replace(/(?:\.zip)+$/i, "");
+    stem = stem.normalize("NFKC")
+        .replace(/[\\/:*?"<>|]/g, "_")
+        .replace(/[\u0000-\u001F\u007F]/g, "")
+        .replace(/\s+/g, "_")
+        .replace(/_+/g, "_")
+        .replace(/^[_.]+|[_.]+$/g, "")
+        .slice(0, 140);
+    if (!stem) throw new Error("The portable ZIP filename is empty after removing unsupported characters.");
+    return stem + ".zip";
+}
+
+async function exportCaseBundleFromWorkspace(options={}){
     const status=document.getElementById("xrayWipStatus");
     const setStatus=(s)=>{if(status)status.textContent=s;};
     try{
@@ -694,7 +684,6 @@ async function exportCaseBundleFromWorkspace(){
         const archive=window.CaseFileService?.archive;
         if(typeof archive?.buildBundle!=="function") throw new Error("CaseFileService R904 buildBundle API is unavailable. No bundle was exported.");
         const built=await archive.buildBundle(caseSnapshot,records,window.XRAY_RECONSTRUCTION_BUILD||"R1107");
-        const url=URL.createObjectURL(built.blob);
         const anchor=document.createElement("a");
         const date=new Date().toISOString().slice(0,10);
 
@@ -719,12 +708,15 @@ async function exportCaseBundleFromWorkspace(){
                 .replace(/_+/g, "_")
                 .replace(/^[_.]+|[_.]+$/g, "")
                 .slice(0, 80) || "UnknownPatient";
+        const fallbackFileName=`${patientLabel}_${built.caseName}_${date}_case-bundle.zip`;
+        const finalFileName=r1514PortableZipFileName(options?.fileName, fallbackFileName);
+        const url=URL.createObjectURL(built.blob);
         anchor.href=url;
-        anchor.download=`${patientLabel}_${built.caseName}_${date}_case-bundle.zip`;
+        anchor.download=finalFileName;
         anchor.style.display="none";
         document.body.appendChild(anchor); anchor.click(); anchor.remove();
         setTimeout(()=>URL.revokeObjectURL(url),30000);
-        setStatus(`${window.XRAY_RECONSTRUCTION_BUILD||"R1107"} — CASE SAVED · CASE preserved · AP/LAT records and original images checksum-verified · ${built.memberCount} ZIP members · ${(built.blob.size/1024).toFixed(1)} KB`);
+        setStatus(`${window.XRAY_RECONSTRUCTION_BUILD||"R1107"} — CASE SAVED · ${finalFileName} · CASE preserved · AP/LAT records and original images checksum-verified · ${built.memberCount} ZIP members · ${(built.blob.size/1024).toFixed(1)} KB`);
         return true;
     }catch(error){
         setStatus(`${window.XRAY_RECONSTRUCTION_BUILD||"R913"} — SAVE CASE FAILED · ${error?.message||error}`);
@@ -743,9 +735,12 @@ window.exportCaseBundleFromWorkspace = exportCaseBundleFromWorkspace;
    This controller retains UI, import confirmation, rollback, and live VTK installation.
    ========================================================= */
 function r864AddValidationControls(){
-    const host=document.getElementById('xrayWipControls');
+    // R1472: portable-bundle validation and controlled rollback are engineering
+    // tools, not routine X-ray work-status controls. Keep them inside the central
+    // Developer Mode container; the normal autosave/status card remains visible.
+    const host=document.getElementById('xrayDeveloperCaseBundleTools');
     if(!host || document.getElementById('r864ValidateBundleButton')) return;
-    const row=host.querySelector('div[style*="display:flex"]') || host;
+    const row=host.querySelector('#xrayDeveloperCaseBundleControls') || host;
     const button=document.createElement('button');
     button.type='button'; button.id='r864ValidateBundleButton';
     button.textContent='Validate Case File';
@@ -803,8 +798,6 @@ function r864AddValidationControls(){
     report.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;margin:10px 0 0;padding:10px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#172033;font:12px/1.5 ui-monospace,monospace;';
     report.textContent=[...r905RuntimeDiagnosticLines(),'','R884 — CASE FILE VALIDATION · Select a portable CASE ZIP to validate its structure, checksums, images and annotations without installing it.'].join('\n');
     host.appendChild(report);
-    const title=document.querySelector('.mountingCard > div[style*="font-weight:700"]');
-    if(title && /CASE BUNDLE EXPORT/i.test(title.textContent)) title.textContent='R901 — X-RAY RECONSTRUCTION · PORTABLE CASE BUNDLE IMPORT + ROLLBACK VERIFICATION';
 }
 
 function r869ArrayBuffer(bytes){ return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength); }
@@ -1274,6 +1267,67 @@ window.clearActiveXrayWorkspaces = async function(options = {}){
     }
 };
 
+/* R1172.9.115 — recover the annotation freshness baseline after legacy bundle import.
+ * Bundle import installs AP/LAT live records before replacing currentCase. For
+ * older applied CASE files, the Apply-time observation basis may not exist in
+ * case.json. Once both live panels and the imported CASE are committed, capture
+ * the restored observations as the post-load monitoring baseline. This does
+ * NOT claim historical equivalence to the original Apply-time observations.
+ */
+function r115HasLegacyAppliedReconstruction(caseData){
+    const r=caseData?.reconstruction;
+    const p=r?.reconstructedParameters;
+    const appliedAt=caseData?.workflowFreshness?.reconstruction?.appliedAt;
+    const hasParameterBaseline=r?.parameterBaselineVersion==="1.0.0";
+    const hasParameterGroups=!!(p?.mounting && p?.deformity &&
+        typeof p.mounting==="object" && typeof p.deformity==="object" &&
+        Object.keys(p.mounting).length>0 && Object.keys(p.deformity).length>0);
+    const provenance=r?.fieldProvenance || {};
+    const hasReconstructedProvenance=["mounting","deformity"].every(group =>
+        Object.values(provenance[group] || {}).some(value => String(value).toLowerCase()==="reconstructed"));
+    return !!(appliedAt && hasParameterBaseline && hasParameterGroups && hasReconstructedProvenance);
+}
+function r115NormalizeImportedObservation(observation, view){
+    if(!observation || observation.version!=="xray-observation-v2" || observation.images?.[0]?.view!==view){
+        throw new Error(`${view}: restored live observation is unavailable or has the wrong view.`);
+    }
+    const image=observation.images[0];
+    const clone=value=>value==null?null:JSON.parse(JSON.stringify(value));
+    const annotations=(Array.isArray(observation.annotations)?observation.annotations:[]).map(a=>({
+        geometry:a?.geometry??null, label:a?.label??null, code:a?.code??null,
+        role:a?.role??null, strutIndex:a?.strutIndex??null, status:a?.status??null,
+        point:clone(a?.point), pointA:clone(a?.pointA), pointB:clone(a?.pointB),
+        coordinateSystems:clone(a?.coordinateSystems)
+    })).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
+    return {image:{id:image.id??null, view:image.view, contentChecksum:image.contentChecksum??null,
+        checksumAlgorithm:image.checksumAlgorithm??null, identityStatus:image.identityStatus??null,
+        source:image.source??null, width:Number(image.width), height:Number(image.height),
+        pixelSpacing:clone(image.pixelSpacing), pixelSpacingUnit:image.pixelSpacingUnit??null,
+        imageCoordinateSystem:clone(image.imageCoordinateSystem),
+        physicalCoordinateSystem:clone(image.physicalCoordinateSystem)}, annotations};
+}
+async function r115RecoverImportedXrayBaseline(caseData){
+    if(!r115HasLegacyAppliedReconstruction(caseData)) return {status:"SKIPPED", reason:"no-explicit-legacy-apply-evidence"};
+    const r=caseData.reconstruction;
+    if(r.xrayObservationBasisVersion==="1.0.0" && r.xrayObservationBasis?.AP && r.xrayObservationBasis?.LAT){
+        return {status:"PRESERVED", reason:"complete-apply-time-basis-already-present"};
+    }
+    // Read both panels only after installXrayLiveRecord() has passed for AP/LAT
+    // and window.currentCase has been replaced with the imported CASE.
+    const basis={};
+    for(const view of ["AP","LAT"]) basis[view]=r115NormalizeImportedObservation(getProductionPanelObservation(view),view);
+    r.xrayObservationBasis=basis;
+    r.xrayObservationBasisVersion="1.0.0";
+    r.xrayObservationBasisRecovery={
+        version:"1.0.0", source:"case-bundle-restored-live-observations",
+        recoveredAt:new Date().toISOString(), historicalApplyMatchVerified:false
+    };
+    if(typeof syncCurrentCase!=="function") throw new Error("R115: CASE sync unavailable after annotation baseline recovery.");
+    await syncCurrentCase();
+    window.WorkflowFreshness?.refresh?.();
+    return {status:"RECOVERED", reason:"legacy-case-missing-apply-time-observation-basis"};
+}
+
 async function r869InstallValidatedBundle(validated, options={}){
     const status=document.getElementById('xrayWipStatus');
     const report=document.getElementById('r864BundleValidationReport');
@@ -1291,6 +1345,12 @@ async function r869InstallValidatedBundle(validated, options={}){
         ? window.beginCaseTransition(operationLabel + ": CASE plus AP/LAT installation") : null;
     let recoveryImportCommitted = false;
     const backup={}; const panels={};
+    // R1235: defer legacy freshness migration until strict imported-source
+    // equality has passed. syncCurrentCase() emits case-sync-completed, so
+    // without this guard the freshness listener can add hardwareBasis fields
+    // before r877DiagnoseCaseReplacement() compares the imported CASE.
+    const previousImportValidationGuard = window.__R1235_CASE_IMPORT_VALIDATION_IN_PROGRESS === true;
+    window.__R1235_CASE_IMPORT_VALIDATION_IN_PROGRESS = true;
     try{
         for(const view of ['AP','LAT']) {
             panels[view] = await waitForXrayLiveApi(view,'installXrayLiveRecord');
@@ -1317,6 +1377,18 @@ async function r869InstallValidatedBundle(validated, options={}){
         const caseDiagnostic = r877DiagnoseCaseReplacement(importedCase,browserBeforeSync);
         if(!caseDiagnostic.browserMatchesImported) throw new Error('Imported CASE source fields do not match the browser-owned CASE after commit.');
         if(!caseDiagnostic.parameterTranslationSuccess) throw new Error(window.currentCase?.debug_sync?.error || 'Browser CASE parameter translation did not validate.');
+        // H5.2.3: migrate only after strict imported-source equality has passed.
+        // This deliberately sits outside the importer's source-field comparison
+        // window, preventing the H5.2.1 diagnostic mutation regression.
+        let hardwareMigration = {migrated:false, reason:'provider-migration-api-unavailable'};
+        if (window.HardwareGeometryProvider && typeof window.HardwareGeometryProvider.migrateCaseIdentity === 'function') {
+            hardwareMigration = window.HardwareGeometryProvider.migrateCaseIdentity(window.currentCase);
+            if (hardwareMigration.migrated) {
+                await syncCurrentCase();
+            }
+        }
+        // R115: recover a monitoring baseline only after imported CASE and both live panels commit.
+        const xrayBaselineRecovery = await r115RecoverImportedXrayBaseline(window.currentCase);
         const inspectorRefresh=await r880RefreshAndVerifyInspector(importedCase);
         const inspectorResult=inspectorRefresh.visibleNodesMatch
             ? 'PASS · all visible Inspector nodes match imported CASE'
@@ -1346,7 +1418,7 @@ async function r869InstallValidatedBundle(validated, options={}){
             ...caseDiagnostic.valueTrace.map(row=>`${row.path} | imported=${row.imported} | browser-before=${row.browserBefore} | browser-after=${row.browserAfter} | imported==before:${row.importedEqualsBefore?'YES':'NO'} | imported==after:${row.importedEqualsAfter?'YES':'NO'} | before==after:${row.beforeEqualsAfter?'YES':'NO'}`)
         ] : ['R882 selected value trace unavailable.'];
         if(report){
-            report.textContent=[...r905RuntimeDiagnosticLines(),' ',(localRecovery ? `R1125A — LOCAL FULL-CASE RECOVERY` : `R1123 — CASE BUNDLE IMPORT + BROWSER COMMIT TRACE`),`Case: ${validated.manifest.caseName||importedCase.metadata?.case_name||'(unnamed)'}`,`Source: ${validated.manifest.exporterBuild||'unknown'} · ${validated.manifest.exportedAt||'timestamp unavailable'}`,`PASS · AP image + ${validated.observations.AP.annotations.length} annotations installed in live panel`,`PASS · LAT image + ${validated.observations.LAT.annotations.length} annotations installed in live panel`,`PASS · AP/LAT checksum identity verified`,`PASS · rollback checkpoints created before installation`,``,`CASE REPLACEMENT CHECKS`,`Browser CASE source fields match imported CASE: ${caseDiagnostic.browserMatchesImported?'YES':'NO'}`,`Browser parameter translation: ${caseDiagnostic.parameterTranslationSuccess?'PASS':'FAIL'}`,`` ,...beforeDiffLines,``,...fieldDiffLines,...traceLines,``,`Inspector shared refresh function available: ${inspectorRefresh.sharedRefreshAvailable?'YES':'NO'}`,`Inspector shared refresh error: ${inspectorRefresh.sharedRefreshError||'none'}`,`Inspector nodes before/after refresh: ${inspectorRefresh.nodeCountBefore}/${inspectorRefresh.nodeCountAfter}`,`Visible Inspector nodes: ${inspectorRefresh.visibleNodeCount}`,`Inspector nodes matching imported CASE: ${inspectorRefresh.matchingNodeCount}/${inspectorRefresh.nodeCountAfter}`,`Visible matching Inspector nodes: ${inspectorRefresh.visibleMatchingNodeCount}/${inspectorRefresh.visibleNodeCount}`,`Inspector result: ${inspectorResult}`,`Inspector scrollTop after import: ${inspectorRefresh.scrollTopAfterImport}`,`Browser CASE name: ${caseDiagnostic.browserCaseName}`,`Imported CASE name: ${caseDiagnostic.importedCaseName}`,``,`CASE COMMIT: window.currentCase is the sole active CASE authority. syncCurrentCase() performed browser-side parameter translation and JSON validation; durable WIP/recovery remains with IndexedDB or Supabase. Inspector refreshed in place; scroll reset requested for the imported CASE; if Patient is hidden, R880 repeats the reset after Patient becomes visible. Other workspace forms/planner controls are not rebuilt by this change.`,`Legacy permanent Save Case was not invoked.`].join('\n');
+            report.textContent=[...r905RuntimeDiagnosticLines(),' ',(localRecovery ? `R1125A — LOCAL FULL-CASE RECOVERY` : `R1123 — CASE BUNDLE IMPORT + BROWSER COMMIT TRACE`),`Case: ${validated.manifest.caseName||importedCase.metadata?.case_name||'(unnamed)'}`,`Source: ${validated.manifest.exporterBuild||'unknown'} · ${validated.manifest.exportedAt||'timestamp unavailable'}`,`PASS · AP image + ${validated.observations.AP.annotations.length} annotations installed in live panel`,`PASS · LAT image + ${validated.observations.LAT.annotations.length} annotations installed in live panel`,`PASS · AP/LAT checksum identity verified`,`PASS · rollback checkpoints created before installation`,``,`CASE REPLACEMENT CHECKS`,`Browser CASE source fields match imported CASE: ${caseDiagnostic.browserMatchesImported?'YES':'NO'}`,`Browser parameter translation: ${caseDiagnostic.parameterTranslationSuccess?'PASS':'FAIL'}`,`` ,...beforeDiffLines,``,...fieldDiffLines,...traceLines,``,`Inspector shared refresh function available: ${inspectorRefresh.sharedRefreshAvailable?'YES':'NO'}`,`Inspector shared refresh error: ${inspectorRefresh.sharedRefreshError||'none'}`,`Inspector nodes before/after refresh: ${inspectorRefresh.nodeCountBefore}/${inspectorRefresh.nodeCountAfter}`,`Visible Inspector nodes: ${inspectorRefresh.visibleNodeCount}`,`Inspector nodes matching imported CASE: ${inspectorRefresh.matchingNodeCount}/${inspectorRefresh.nodeCountAfter}`,`Visible matching Inspector nodes: ${inspectorRefresh.visibleMatchingNodeCount}/${inspectorRefresh.visibleNodeCount}`,`Inspector result: ${inspectorResult}`,`Hardware identity migration: ${hardwareMigration.migrated?'APPLIED':(hardwareMigration.alreadyCurrent?'ALREADY CURRENT':'NOT APPLIED · '+(hardwareMigration.reason||'unknown reason'))}`,`Inspector scrollTop after import: ${inspectorRefresh.scrollTopAfterImport}`,`Browser CASE name: ${caseDiagnostic.browserCaseName}`,`Imported CASE name: ${caseDiagnostic.importedCaseName}`,``,`CASE COMMIT: window.currentCase is the sole active CASE authority. Imported source equality is verified before H5.2.3 hardware identity migration. If migration applies, syncCurrentCase() revalidates the migrated CASE. Durable WIP/recovery remains with IndexedDB or Supabase. Inspector refreshed in place; scroll reset requested for the imported CASE; if Patient is hidden, R880 repeats the reset after Patient becomes visible. Other workspace forms/planner controls are not rebuilt by this change.`,`Legacy permanent Save Case was not invoked.`].join('\n');
             report.dataset.status='IMPORTED';
         }
         setStatus(localRecovery ? `R1125A — LOCAL RECOVERY COMPLETE · ${validated.manifest.caseName||'Case'} · Browser CASE ${caseDiagnostic.browserMatchesImported?'VERIFIED':'MISMATCH'} · Inspector ${inspectorRefresh.visibleNodesMatch?'REFRESHED':'NEEDS REVIEW'}` : `R882 — IMPORT COMPLETE · ${validated.manifest.caseName||'Case'} · Browser CASE ${caseDiagnostic.browserMatchesImported?'VERIFIED':'MISMATCH'} · Inspector ${inspectorRefresh.visibleNodesMatch?'REFRESHED':'NEEDS REVIEW'}`);
@@ -1395,6 +1467,14 @@ async function r869InstallValidatedBundle(validated, options={}){
                 committed: recoveryImportCommitted,
                 reason: recoveryImportCommitted ? (localRecovery ? "Local full-case recovery completed" : "Portable ZIP import completed") : (localRecovery ? "Local full-case recovery failed or rolled back" : "Portable ZIP import failed or rolled back")
             });
+        }
+        // Release only after the import transaction (including rollback, if
+        // needed) has completed. A successful import may now safely recover a
+        // legacy hardware baseline without interfering with source equality.
+        window.__R1235_CASE_IMPORT_VALIDATION_IN_PROGRESS = previousImportValidationGuard;
+        if (recoveryImportCommitted && !previousImportValidationGuard) {
+            try { window.WorkflowFreshness?.reconcileAfterCaseImport?.(); }
+            catch (error) { console.warn("R1235 post-import freshness reconciliation:", error); }
         }
     }
 }
@@ -1633,13 +1713,20 @@ function runXrayReconstructionInput(input, sourceLabel){
             );
         }
 
+        let reconstructionInput=input;
+        const syntheticOrTest=/synthetic|observation test panel|R257/i.test(String(sourceLabel||''));
+        if(input.version==='xray-observation-set-v2' && !syntheticOrTest){
+            const resolvedHardware=resolveCurrentCaseHardwareForReconstruction();
+            reconstructionInput=Object.assign({},input,{resolvedHardware});
+            window.xrayReconstructionResolvedHardware=resolvedHardware;
+        }
         const result =
             window.Reconstruction.reconstruct(
-                input
+                reconstructionInput
             );
 
         window.xrayReconstructionInput =
-            input;
+            reconstructionInput;
 
         window.xrayReconstructionResult =
             result;
@@ -1791,6 +1878,19 @@ function runXrayReconstructionInput(input, sourceLabel){
    synthetic test and it does not run reconstruction mathematics itself.
    It only applies the already-produced reconstruction casePatch.
 */
+// R1172.9.112 — clinical mounting/deformity CASE values are whole-number inputs.
+// Raw reconstruction output and reconstructedParameters baselines retain full precision.
+function r1172RoundAppliedClinicalParameters(value){
+    if(Array.isArray(value)) return value.map(r1172RoundAppliedClinicalParameters);
+    if(!value || typeof value !== "object") return value;
+    const out = {};
+    for(const [key, child] of Object.entries(value)){
+        if(key === "value" && Number.isFinite(Number(child))) out[key] = Math.round(Number(child));
+        else out[key] = r1172RoundAppliedClinicalParameters(child);
+    }
+    return out;
+}
+
 function prepareClinicalCaseForHandoff(casePatch){
     /* Preserve the exact reconstructed clinical values.
        No rounding is applied at CASE handoff. */
@@ -1818,11 +1918,10 @@ function buildWay2CasePatchFromSparseResult(result, currentCase){
         throw new Error("Way 2 result does not contain complete mounting and deformity outputs.");
     }
     const resultLaterality = String(result.diagnostics?.clinicalConversion?.laterality || "").toLowerCase();
-    const currentLaterality = String(
-        currentCase?.laterality ?? currentCase?.patient?.laterality ?? currentCase?.metadata?.laterality ?? ""
-    ).toLowerCase();
-    if(resultLaterality && currentLaterality && resultLaterality !== currentLaterality){
-        throw new Error(`Way 2 laterality (${resultLaterality}) does not match current CASE (${currentLaterality}). CASE was not changed.`);
+    const currentLaterality = r1246GetProductionCaseLaterality(currentCase) || "";
+    if(!currentLaterality) throw new Error("CASE treated tibia laterality is not confirmed or legacy values conflict. Select Left tibia or Right tibia before Apply. CASE was not changed.");
+    if(!["left", "right"].includes(resultLaterality) || resultLaterality !== currentLaterality){
+        throw new Error(`Way 2 laterality (${resultLaterality || "unconfirmed"}) does not match current CASE (${currentLaterality}). CASE was not changed.`);
     }
     const finiteClinical = value => {
         const raw = value && typeof value === "object" && "value" in value ? value.value : value;
@@ -1884,6 +1983,38 @@ function buildWay2CasePatchFromSparseResult(result, currentCase){
         else if(key === "loc" && !value?.enabled && existingDeformity.loc !== undefined) deformityProvenance[key] = "Manual";
         else deformityProvenance[key] = provenanceFor(value, existingDeformity[key] !== undefined ? "Manual" : "Undetermined");
     }
+    // R1172.9.122.7: persist the reconstruction-derived mechanical basis
+    // at the same production CASE-patch boundary as the clinical outputs.
+    // The canonical physical Day-0 readings remain constraints/metadata;
+    // no geometric lengths are substituted for them.
+    if(!window.ReconstructionMechanicsBasis || typeof window.ReconstructionMechanicsBasis.create !== "function"){
+        throw new Error("Versioned ReconstructionMechanicsBasis module is unavailable. CASE was not changed.");
+    }
+    if(typeof window.getCaseInitialStrutLengths !== "function"){
+        throw new Error("Canonical Day-0 strut measurement reader is unavailable. CASE was not changed.");
+    }
+    const initialStrutLengths = window.getCaseInitialStrutLengths(currentCase);
+    // Reuse the exact immutable hardware snapshot resolved by the production
+    // reconstruction workflow. Do not resolve or normalize hardware at Apply.
+    // R1172.9.123.1: use only the immutable snapshot captured by this exact
+    // production Determine run. Do not fall back to a global pointer that can
+    // belong to another workflow or configuration.
+    const resolvedHardware = window.xrayProductionResolvedHardware || null;
+    if(!resolvedHardware || resolvedHardware.validation?.valid !== true ||
+       !resolvedHardware.configurationFingerprint){
+        throw new Error("The exact production Determine ResolvedHardware snapshot is unavailable or invalid. Run Determine again before Apply. CASE was not changed.");
+    }
+    const mechanicsBasis = window.ReconstructionMechanicsBasis.create({
+        reconstructionResult: result,
+        caseData: currentCase,
+        initialStrutLengths,
+        resolvedHardware
+    });
+    if(!mechanicsBasis?.provenance?.resolvedHardwareConfigurationFingerprint ||
+       mechanicsBasis.provenance.resolvedHardwareConfigurationFingerprint !== resolvedHardware.configurationFingerprint){
+        throw new Error("The mechanics basis did not retain the exact Determine-time ResolvedHardware fingerprint. CASE was not changed.");
+    }
+
     const reconstruction = {
         ...structuredClone(priorReconstruction),
         version: window.Reconstruction?.VERSION || priorReconstruction.version || "sparse-xray-reconstruction",
@@ -1891,7 +2022,8 @@ function buildWay2CasePatchFromSparseResult(result, currentCase){
         source: "R804 automatic Master Tab candidate · production AP/LAT observations",
         frameResidualMm: result.diagnostics?.proximalRegistrationRmsMm ?? priorReconstruction.frameResidualMm ?? null,
         fieldProvenance: {mounting:mountingProvenance,deformity:deformityProvenance},
-        manualClinical: structuredClone(priorReconstruction.manualClinical || {source:"preserved-current-CASE"})
+        manualClinical: structuredClone(priorReconstruction.manualClinical || {source:"preserved-current-CASE"}),
+        mechanicsBasis
     };
     return {mounting,deformity,reconstruction};
 }
@@ -1969,20 +2101,41 @@ async function applyR204ReconstructionToCase(){
         }
         const casePatch=prepareClinicalCaseForHandoff(rawCasePatch);
 
-        window.currentCase.mounting =
-            structuredClone(
-                casePatch.mounting
-            );
+        // R1172.9.103: validate and capture the complete 3D-reconstructed
+        // value/direction pairs before mutating CASE. Zero-valued parameters
+        // may legitimately have no direction. Manual bone rotation and LOC
+        // are intentionally excluded because sparse reconstruction does not infer them.
+        const toReconstructedPair = pair => {
+            const value = Number(pair?.value);
+            const direction = pair?.direction == null ? null : String(pair.direction).toLowerCase();
+            if(!pair || typeof pair !== "object" || !Number.isFinite(value) || (value !== 0 && !direction)){
+                throw new Error("Reconstruction baseline contains an invalid value/direction pair.");
+            }
+            return {value, direction};
+        };
+        const reconstructedParameters = {mounting:{},deformity:{}};
+        for(const key of ["ap_offset","ap_tilt","lat_offset","lat_tilt","axial_offset","master_rotation"]){
+            reconstructedParameters.mounting[key] = toReconstructedPair(casePatch.mounting[key]);
+        }
+        for(const key of ["ap_translation","ap_angulation","lat_translation","lat_angulation","bone_length"]){
+            reconstructedParameters.deformity[key] = toReconstructedPair(casePatch.deformity[key]);
+        }
+        // LOC is optional. Preserve a 3D baseline only when this reconstruction
+        // actually returned a complete LOC point; otherwise the LOC remains Manual.
+        if(casePatch.deformity.loc?.enabled === true){
+            reconstructedParameters.deformity.loc = {
+                ap:toReconstructedPair(casePatch.deformity.loc.ap),
+                lat:toReconstructedPair(casePatch.deformity.loc.lat),
+                axial:toReconstructedPair(casePatch.deformity.loc.axial)
+            };
+        }
+        const reconstructionWithBaseline = structuredClone(casePatch.reconstruction);
+        reconstructionWithBaseline.reconstructedParameters = reconstructedParameters;
+        reconstructionWithBaseline.parameterBaselineVersion = "1.0.0";
 
-        window.currentCase.deformity =
-            structuredClone(
-                casePatch.deformity
-            );
-
-        window.currentCase.reconstruction =
-            structuredClone(
-                casePatch.reconstruction
-            );
+        window.currentCase.mounting = structuredClone(casePatch.mounting);
+        window.currentCase.deformity = structuredClone(casePatch.deformity);
+        window.currentCase.reconstruction = reconstructionWithBaseline;
 
         if(typeof syncCurrentCase === "function"){
             await syncCurrentCase();
@@ -2829,12 +2982,46 @@ function assessProductionObservationAdequacy(set){
     };
 }
 
+function r1246GetProductionCaseLaterality(caseData){
+    const normalize = value => {
+        const side = String(value ?? "").trim().toLowerCase();
+        return side === "l" ? "left" : side === "r" ? "right" : side;
+    };
+    if(caseData?.laterality !== null && caseData?.laterality !== undefined && String(caseData.laterality).trim() !== "") {
+        const canonical = normalize(caseData.laterality);
+        return canonical === "left" || canonical === "right" ? canonical : null;
+    }
+    const values = [caseData?.patient?.laterality, caseData?.metadata?.laterality]
+        .filter(value => value !== null && value !== undefined && String(value).trim() !== "")
+        .map(normalize);
+    const unique = [...new Set(values)];
+    return unique.length === 1 && ["left", "right"].includes(unique[0]) ? unique[0] : null;
+}
+
 function buildProductionObservationSet(){
     const AP = getProductionPanelObservation("AP");
     const LAT = getProductionPanelObservation("LAT");
+    const selectedLaterality = r1246GetProductionCaseLaterality(window.currentCase);
+    if(!selectedLaterality){
+        throw new Error("CASE treated tibia laterality is unconfirmed, invalid or conflicting. Select Left tibia or Right tibia in Deformity before Determine.");
+    }
+    const errors = [];
+    const normalizeObservedSide = value => {
+        const side = String(value ?? "").trim().toLowerCase();
+        return side === "l" ? "left" : side === "r" ? "right" : side;
+    };
+    for(const [view, observation] of [["AP", AP], ["LAT", LAT]]){
+        const observedSide = normalizeObservedSide(observation?.laterality);
+        const imageSide = normalizeObservedSide(observation?.images?.[0]?.laterality);
+        if(observedSide && observedSide !== selectedLaterality) errors.push(`${view} observation laterality (${observedSide}) conflicts with CASE laterality (${selectedLaterality}).`);
+        if(imageSide && imageSide !== selectedLaterality) errors.push(`${view} image laterality (${imageSide}) conflicts with CASE laterality (${selectedLaterality}).`);
+        observation.laterality = observedSide || selectedLaterality;
+        if(Array.isArray(observation.images) && observation.images[0]) {
+            observation.images[0].laterality = imageSide || selectedLaterality;
+        }
+    }
     const apValidation = validateXrayObservation(AP, "AP");
     const latValidation = validateXrayObservation(LAT, "LAT");
-    const errors = [];
     if(!apValidation.pass) errors.push("AP observation contract: " + apValidation.errors.join("; "));
     if(!latValidation.pass) errors.push("LAT observation contract: " + latValidation.errors.join("; "));
     const duplicateWithin = (obs, view) => {
@@ -2845,11 +3032,6 @@ function buildProductionObservationSet(){
     };
     const duplicateAP = duplicateWithin(AP, "AP");
     const duplicateLAT = duplicateWithin(LAT, "LAT");
-    const selectedLaterality = window.currentCase?.laterality || window.currentCase?.patient?.laterality || window.currentCase?.metadata?.laterality || "right";
-    AP.laterality = AP.laterality || selectedLaterality;
-    LAT.laterality = LAT.laterality || selectedLaterality;
-    if(Array.isArray(AP.images) && AP.images[0] && !AP.images[0].laterality) AP.images[0].laterality = selectedLaterality;
-    if(Array.isArray(LAT.images) && LAT.images[0] && !LAT.images[0].laterality) LAT.images[0].laterality = selectedLaterality;
     const set = {
         version: "xray-observation-set-v2",
         laterality: selectedLaterality,
@@ -2991,6 +3173,39 @@ function renderProductionClinicalSummary(result){
     el.innerHTML = html;
 }
 
+function buildDay0PhysicalStrutLengthConstraintsFromCurrentCase(){
+    if(!window.currentCase || typeof window.currentCase!=="object"){
+        throw new Error("Current CASE is unavailable; Day-0 physical strut measurements were not supplied to reconstruction.");
+    }
+    if(typeof window.getCaseInitialStrutLengths!=="function"){
+        throw new Error("Canonical CASE getCaseInitialStrutLengths() reader is unavailable.");
+    }
+    const lengths=window.getCaseInitialStrutLengths(window.currentCase);
+    if(!Array.isArray(lengths)||lengths.length!==6||lengths.some(v=>!Number.isFinite(Number(v))||Number(v)<=0)){
+        throw new Error("Current CASE must provide six positive finite Day-0 strut lengths in S1-S6 order.");
+    }
+    return {
+        schema:"day0-physical-strut-lengths-v1",
+        source:"CASE.frame.hardwareConfiguration.struts",
+        unit:"mm",
+        uncertaintyMm:1.0,
+        struts:lengths.map((value,index)=>({strutId:`S${index+1}`,measuredLengthMm:Number(value)}))
+    };
+}
+
+
+function resolveCurrentCaseHardwareForReconstruction(){
+    const provider=window.HardwareGeometryProvider;
+    if(!provider || typeof provider.getResolvedHardware!=='function'){
+        throw new Error('ResolvedHardware provider is unavailable; reconstruction was not run with independent hard-coded hardware geometry.');
+    }
+    const result=provider.getResolvedHardware({anchorRadius:113.5,hardware:window.DEFAULT_SIMULATION_HARDWARE});
+    if(!result?.supported || !result.resolvedHardware){
+        throw new Error('Current CASE hardware cannot be resolved for reconstruction: '+(result?.reason||result?.error||'unknown resolver failure'));
+    }
+    return result.resolvedHardware;
+}
+
 function runProductionDetermineWorkflow(){
     ensureProductionResultControls();
     const status = document.getElementById("xrayReconstructionWorkflowStatus");
@@ -3040,7 +3255,12 @@ function runProductionDetermineWorkflow(){
         }
         if(status) status.textContent = `Status: AP ${set.AP.annotations.length} annotations · LAT ${set.LAT.annotations.length} annotations · structural adequacy PASS · running existing reconstruction engine`;
         if(resultStatus) resultStatus.textContent = "Both observation contracts are valid. Assessing reconstruction sufficiency…";
-        const result = window.Reconstruction.reconstruct(set);
+        const resolvedHardware=resolveCurrentCaseHardwareForReconstruction();
+        const physicalStrutLengthConstraints=buildDay0PhysicalStrutLengthConstraintsFromCurrentCase();
+        const reconstructionInput=Object.assign({},set,{resolvedHardware,physicalStrutLengthConstraints});
+        window.xrayProductionResolvedHardware=resolvedHardware;
+        window.xrayProductionPhysicalStrutLengthConstraints=physicalStrutLengthConstraints;
+        const result = window.Reconstruction.reconstruct(reconstructionInput);
         window.xrayProductionReconstructionResult = result;
         window.xrayReconstructionResult = result;
         const engineValid = result?.valid === true || result?.pass === true;
@@ -3057,9 +3277,10 @@ function runProductionDetermineWorkflow(){
             syntheticFallbackUsed: false,
             observationSetValidation: set.validation,
             observationAdequacy: adequacy,
+            physicalStrutLengthConstraints,
             engine: window.Reconstruction.VERSION || "existing Reconstruction API",
             engineOutcome: outcome,
-            result
+            result: window.Reconstruction.toDiagnosticReport(result)
         }, null, 2);
         // R743: enable explicit Apply only after a complete result is ready.
         // CASE mutation still occurs only after the user presses Apply.
@@ -3085,9 +3306,21 @@ function runProductionDetermineWorkflow(){
 }
 
 async function applyProductionReconstructionToCase(){
+    ensureProductionResultControls();
     const status = document.getElementById("xrayReconstructionWorkflowStatus");
-    const resultStatus = document.getElementById("xrayProductionResultStatus");
+    let resultStatus = document.getElementById("xrayProductionResultStatus");
     const applyButton = document.getElementById("xrayProductionApplyCaseButton");
+    if (!resultStatus) {
+        const panel = document.getElementById("xrayProductionResultPanel") || applyButton?.parentElement;
+        if (panel) {
+            resultStatus = document.createElement("div");
+            resultStatus.id = "xrayProductionResultStatus";
+            resultStatus.setAttribute("role", "status");
+            resultStatus.setAttribute("aria-live", "assertive");
+            resultStatus.style.cssText = "margin-top:8px;padding:8px;background:#fff7ed;border:1px solid #fdba74;border-radius:5px;white-space:pre-wrap;";
+            panel.appendChild(resultStatus);
+        }
+    }
     const result = window.xrayProductionReconstructionResult;
     try{
         if(!result || result.schema !== "XraySparseObservationInput"){
@@ -3103,24 +3336,116 @@ async function applyProductionReconstructionToCase(){
         if(!patch?.mounting || !patch?.deformity || !patch?.reconstruction){
             throw new Error("The reconstruction did not produce a complete CASE patch. CASE was not changed.");
         }
-        window.currentCase.mounting = structuredClone(patch.mounting);
-        window.currentCase.deformity = structuredClone(patch.deformity);
-        window.currentCase.reconstruction = structuredClone(patch.reconstruction);
+
+        // R1172.9.104: the production Apply button is the live clinical path.
+        // R9.103 captured baselines in the legacy R204 apply handler, but the
+        // production handler bypasses it. Capture the exact applied pairs here.
+        const captureReconstructedPair = (pair, label) => {
+            const value = Number(pair?.value);
+            const direction = pair?.direction == null ? null : String(pair.direction).toLowerCase();
+            if(!pair || typeof pair !== "object" || !Number.isFinite(value) || (value !== 0 && !direction)){
+                throw new Error(`Cannot save reconstructed baseline for ${label}: invalid value/direction pair.`);
+            }
+            return {value, direction};
+        };
+        const reconstructedParameters = {mounting:{},deformity:{}};
+        for(const key of ["ap_offset","ap_tilt","lat_offset","lat_tilt","axial_offset","master_rotation"]){
+            reconstructedParameters.mounting[key] = captureReconstructedPair(patch.mounting[key], `mounting.${key}`);
+        }
+        for(const key of ["ap_translation","ap_angulation","lat_translation","lat_angulation","bone_length"]){
+            reconstructedParameters.deformity[key] = captureReconstructedPair(patch.deformity[key], `deformity.${key}`);
+        }
+        if(patch.deformity.loc?.enabled === true){
+            reconstructedParameters.deformity.loc = {
+                ap:captureReconstructedPair(patch.deformity.loc.ap, "deformity.loc.ap"),
+                lat:captureReconstructedPair(patch.deformity.loc.lat, "deformity.loc.lat"),
+                axial:captureReconstructedPair(patch.deformity.loc.axial, "deformity.loc.axial")
+            };
+        }
+        const reconstructionWithBaseline = structuredClone(patch.reconstruction);
+        reconstructionWithBaseline.reconstructedParameters = reconstructedParameters;
+        reconstructionWithBaseline.parameterBaselineVersion = "1.0.0";
+
+        // R1172.9.122.9: bind this Apply to the exact live AP/LAT observations
+        // that were supplied to Determine. Never silently apply an older result.
+        const normalizeAppliedObservation = (observation, view) => {
+            if (!observation || observation.version !== "xray-observation-v2" || observation.images?.[0]?.view !== view) {
+                throw new Error(`${view}: current live observation is unavailable or has the wrong view.`);
+            }
+            const image = observation.images[0];
+            const annotations = (Array.isArray(observation.annotations) ? observation.annotations : []).map(a => ({
+                geometry:a?.geometry ?? null, label:a?.label ?? null, code:a?.code ?? null,
+                role:a?.role ?? null, strutIndex:a?.strutIndex ?? null, status:a?.status ?? null,
+                point:a?.point ?? null, pointA:a?.pointA ?? null, pointB:a?.pointB ?? null,
+                coordinateSystems:a?.coordinateSystems ?? null
+            })).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
+            const appliedLaterality = r1246GetProductionCaseLaterality(window.currentCase);
+            return { laterality: appliedLaterality, image:{ id:image.id ?? null, view:image.view, contentChecksum:image.contentChecksum ?? null,
+                checksumAlgorithm:image.checksumAlgorithm ?? null, identityStatus:image.identityStatus ?? null,
+                source:image.source ?? null, width:Number(image.width), height:Number(image.height),
+                pixelSpacing:image.pixelSpacing ?? null, pixelSpacingUnit:image.pixelSpacingUnit ?? null,
+                imageCoordinateSystem:image.imageCoordinateSystem ?? null,
+                physicalCoordinateSystem:image.physicalCoordinateSystem ?? null }, annotations };
+        };
+        const appliedXrayBasis = {};
+        for (const view of ["AP", "LAT"]) {
+            const liveBasis = normalizeAppliedObservation(getProductionPanelObservation(view), view);
+            const determineBasis = normalizeAppliedObservation(window.xrayProductionObservationSet?.[view], view);
+            if (JSON.stringify(liveBasis) !== JSON.stringify(determineBasis)) {
+                throw new Error(`${view} X-ray observations changed after Determine. Run Determine again before applying this reconstruction.`);
+            }
+            appliedXrayBasis[view] = liveBasis;
+        }
+        reconstructionWithBaseline.xrayObservationBasis = appliedXrayBasis;
+        reconstructionWithBaseline.xrayObservationBasisVersion = "1.0.0";
+        reconstructionWithBaseline.productionApply = {
+            status:"applied", version:"1.0.0", appliedAt:new Date().toISOString(),
+            parameterBaselineVersion:reconstructionWithBaseline.parameterBaselineVersion,
+            xrayObservationBasisVersion:reconstructionWithBaseline.xrayObservationBasisVersion
+        };
+
+        window.currentCase.mounting = r1172RoundAppliedClinicalParameters(patch.mounting);
+        window.currentCase.deformity = r1172RoundAppliedClinicalParameters(patch.deformity);
+        window.currentCase.reconstruction = reconstructionWithBaseline;
         if(typeof syncCurrentCase === "function") await syncCurrentCase();
+        // The freshness controller consumes the committed CASE event, not a
+        // presentation-only CustomEvent. Emit only after CASE sync completes.
+        const coordinator = window.CaseChangeCoordinator;
+        if (coordinator && typeof coordinator.emit === "function") {
+            coordinator.emit({domain:"case", operation:"update", source:"reconstruction", reason:"production-reconstruction-applied"});
+        } else {
+            throw new Error("CaseChangeCoordinator is unavailable; CASE was written but the apply commit event could not be published.");
+        }
+        window.dispatchEvent(new CustomEvent("reconstruction:applied", {detail:{source:"production-xray-apply",basisSchema:reconstructionWithBaseline.mechanicsBasis?.schema || null}}));
         if(typeof updateXrayCaseStatus === "function") updateXrayCaseStatus();
         if(typeof populateMounting === "function") await populateMounting();
         if(typeof populateDeformity === "function" && document.getElementById("locSection")) await populateDeformity();
         if(status) status.textContent = "Status: reconstructed parameters applied to CASE · manual bone axial rotation preserved";
-        if(resultStatus) resultStatus.textContent = "CASE APPLY: PASS — reviewed reconstruction fields were applied. Per-field provenance was retained; bone axial rotation remains Manual.";
+        if(resultStatus) {
+            resultStatus.textContent = "CASE APPLY: PASS — reviewed reconstruction fields were applied. Per-field provenance was retained; bone axial rotation remains Manual.";
+            resultStatus.setAttribute("data-apply-result", "applied");
+        }
         if(applyButton){ applyButton.disabled = true; applyButton.title = "This result has been applied. Run Determine again before applying another result."; }
         return patch;
     }catch(error){
         const message = String(error?.message || error);
         if(status) status.textContent = "Status: CASE apply blocked";
-        if(resultStatus) resultStatus.textContent = "CASE APPLY: NOT APPLIED\n" + message;
+        if(resultStatus) {
+            resultStatus.textContent = "CASE APPLY: NOT APPLIED\n" + message;
+            resultStatus.setAttribute("data-apply-result", "blocked");
+        }
+        if(applyButton) {
+            applyButton.disabled = false;
+            applyButton.title = "Apply was blocked: " + message;
+        }
+        console.error("[R1172.9.122.9] Production reconstruction Apply blocked:", error);
         return null;
     }
 }
+
+// Explicit public entry point used by WorkspaceManager's direct Apply binding.
+window.applyProductionReconstructionToCase = applyProductionReconstructionToCase;
+window.__XRAY_PRODUCTION_APPLY_BUILD__ = "R1172.9.123.3";
 
 window.XrayObservationAdequacy = assessProductionObservationAdequacy;
 
@@ -5370,7 +5695,10 @@ function runFinalizedWay2Reconstruction(){
         // R623: call the protected engine directly here. The shared
         // runXrayReconstructionInput() helper also writes to Way 3's output
         // panel; Way 2 must not replace the independent R257 round-trip report.
-        const result=window.Reconstruction.reconstruct(set);
+        const resolvedHardware=resolveCurrentCaseHardwareForReconstruction();
+        const reconstructionInput=Object.assign({},set,{resolvedHardware});
+        window.xrayWay2ResolvedHardware=resolvedHardware;
+        const result=window.Reconstruction.reconstruct(reconstructionInput);
         window.xrayReconstructionInput=set;
         window.xrayReconstructionResult=result;
         window.xrayWay2ReconstructionResult=result;
@@ -5389,7 +5717,7 @@ function runFinalizedWay2Reconstruction(){
                 AP:{annotations:set.AP?.annotations?.length||0,view:set.AP?.images?.[0]?.view||null},
                 LAT:{annotations:set.LAT?.annotations?.length||0,view:set.LAT?.images?.[0]?.view||null},
                 finalizeValidation:set.validation,
-                reconstructionResult:result
+                reconstructionResult:window.Reconstruction.toDiagnosticReport(result)
             },null,2);
         }
         return result;

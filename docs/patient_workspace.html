@@ -112,7 +112,11 @@ rows="6"
     <button type="button" id="supabaseRefreshCasesButton">Refresh cloud list</button>
   </div>
   <label for="supabaseCaseSelect" style="display:block;font-weight:600;margin:12px 0 4px;">Saved cloud cases</label>
-  <select id="supabaseCaseSelect" style="width:100%;padding:8px;box-sizing:border-box;"><option value="">Sign in, then refresh list…</option></select>
+  <div id="supabaseCaseListPanel" class="cloud-case-list-panel" role="listbox" aria-label="Saved cloud cases" aria-describedby="supabaseCaseListHelp">
+    <div class="cloud-case-list-empty">Sign in, then refresh the list…</div>
+  </div>
+  <p id="supabaseCaseListHelp" style="margin:6px 0 0;font-size:12px;color:#64748b;">One row represents one cloud case and its current revision. Sorted by patient name, then latest case update date. Select a row to switch the active case.</p>
+  <select id="supabaseCaseSelect" aria-hidden="true" tabindex="-1" style="position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important;"><option value="">Sign in, then refresh list…</option></select>
   <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
     <button type="button" id="supabaseCreateCaseButton">Save as NEW cloud case</button>
     <button type="button" id="supabaseSaveRevisionButton">Save NEW revision to selected case</button>
@@ -181,16 +185,19 @@ Next
 
 </div>
 
-<hr>
-
-<h3>
-
-Developer Dashboard
-
-</h3>
-
-<!-- R1146.6: Debug Log and Planner Validation are presented in global Developer Diagnostics. -->
-<!-- R1146.7: Current Case Inspector moved to global Developer Diagnostics. -->
-
-<!-- R1146.6: WorkspaceManager Snapshot is now shown in global Runtime / Debug Diagnostics. -->
+<!-- Developer diagnostics are available from the application-wide Developer Mode panel. -->
 <script src="./patient.js"></script>
+
+<style>
+#supabaseCaseStorageCard .cloud-case-list-panel{max-height:360px;overflow:auto;overscroll-behavior:contain;border:1px solid #cbd5e1;border-radius:8px;background:var(--panel-bg,#fff);margin-top:4px;}
+#supabaseCaseStorageCard .cloud-case-row{display:grid;grid-template-columns:minmax(130px,1.05fr) minmax(150px,1.5fr) minmax(70px,.45fr) minmax(145px,1fr);gap:10px;align-items:center;width:100%;box-sizing:border-box;text-align:left;padding:9px 10px;border:0;border-bottom:1px solid #e2e8f0;background:transparent;color:inherit;cursor:pointer;font:inherit;}
+#supabaseCaseStorageCard .cloud-case-header{position:sticky;top:0;z-index:2;background:#eef2f7;color:#1e293b;font-size:12px;font-weight:700;cursor:default;border-bottom:1px solid #cbd5e1;}
+#supabaseCaseStorageCard .cloud-case-row:not(.cloud-case-header):hover{background:#f1f5f9;}
+#supabaseCaseStorageCard .cloud-case-row[aria-selected="true"]{background:#dbeafe;box-shadow:inset 0 0 0 2px #3b82f6;}
+#supabaseCaseStorageCard .cloud-case-col-patient{font-weight:650;overflow-wrap:anywhere;}
+#supabaseCaseStorageCard .cloud-case-col-case{min-width:0;overflow-wrap:anywhere;}
+#supabaseCaseStorageCard .cloud-case-col-revision{font-size:12px;color:#475569;}
+#supabaseCaseStorageCard .cloud-case-col-date{font-size:12px;color:#475569;white-space:nowrap;}
+#supabaseCaseStorageCard .cloud-case-list-empty{padding:12px;color:#64748b;}
+@media(max-width:700px){#supabaseCaseStorageCard .cloud-case-row{grid-template-columns:minmax(105px,1fr) minmax(125px,1.25fr) minmax(48px,.4fr);gap:6px;padding:8px;}#supabaseCaseStorageCard .cloud-case-col-date{grid-column:1/-1;white-space:normal;padding-left:2px;}}
+</style>

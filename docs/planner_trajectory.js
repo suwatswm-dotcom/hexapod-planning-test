@@ -224,6 +224,8 @@
     if(!Number.isInteger(stagnationWindow)||stagnationWindow<1)throw new RangeError('stagnationWindow must be a positive integer');
     const anchor=matrix4(options.boneToRingAnchor||identity4(),'boneToRingAnchor');
     const ringToBone=matrix4(options.ringToBone||identity4(),'ringToBone');
+    const referenceRole=String(options.referenceRole||'PROXIMAL').toUpperCase();
+    if(referenceRole!=='PROXIMAL'&&referenceRole!=='DISTAL')throw new Error('referenceRole must be PROXIMAL or DISTAL');
     const initialStruts=vector6(options.initialStruts||[0,0,0,0,0,0],'initialStruts');
     const preserveInitialStruts=options.preserveInitialStruts===true;
     const calculateStrutLengths=options.calculateStrutLengths;
@@ -267,18 +269,30 @@
       totalRotationDegrees,translationDays,rotationDays,estimatedDays,
       initialTranslationComplete,initialRotationComplete,
       completedTranslation:initialTranslationComplete,completedRotation:initialRotationComplete,
-      boneToRingAnchor:clone4(anchor),ringToBone:clone4(ringToBone),initialStruts:initialStruts.slice(),
+      boneToRingAnchor:clone4(anchor),ringToBone:clone4(ringToBone),referenceRole,initialStruts:initialStruts.slice(),
       calculateStrutLengths,recoverPoseFromStruts,candidateSearch,expandedCandidateSearch,preserveInitialStruts,
       expandedSearchEnabled:mode==='STRICT_JS'&&PLANNER_CONFIG.EXPANDED_SEARCH_ENABLED,
       totalTranslation,daysNeeded,currentActualPose:clone4(startPose),currentDay:0,
       fkCallCount:0,
+      failureReport:null,
       dailyStates:[],dailyPoses:[],dailyRingPoses:[],dailyStrutLengths:[],
       getCurrentPose(){return clone4(this.currentActualPose);},
       createDayState(){return {bone_pose:null,ring_pose:null,struts:null};},
       bonePoseToRingPose(bonePose){
         const TboneToRing=inverse4(this.ringToBone);
         const TanchorInv=inverse4(this.boneToRingAnchor);
-        return multiply4(multiply4(TboneToRing,matrix4(bonePose,'bonePose')),TanchorInv);
+        const canonicalPose=matrix4(bonePose,'bonePose');
+        // Reference-role-specific conversion is required because the two
+        // solver coordinate contracts are not interchangeable.
+        // PROXIMAL retains the original canonical-pose mapping used before
+        // R1414: Q_s = R_s^-1 * C * A_s^-1.
+        // DISTAL uses the reciprocal physical-loop mapping introduced for
+        // R1413: Q_s = R_s^-1 * C^-1 * A_s^-1, where R_s = H_D * F^-1
+        // and A_s = F * R_P^-1. Do not apply the DISTAL inversion to PROXIMAL.
+        const movingPose=this.referenceRole==='DISTAL'
+          ? inverse4(canonicalPose)
+          : canonicalPose;
+        return multiply4(multiply4(TboneToRing,movingPose),TanchorInv);
       },
       remainingTranslation(){
         return subtract3(this.targetPose.slice(0,3).map(r=>r[3]),this.currentActualPose.slice(0,3).map(r=>r[3]));
@@ -356,9 +370,17 @@
         const ideal=vector6(this.calculateStrutLengths(ringPose),'ideal strut lengths');
         const state=this.dailyStates[this.dailyStates.length-1];
         const previousPose=clone4(this.currentActualPose);
+        // R1283: every rounded-strut candidate for this day starts from the
+        // previously accepted distal-bone pose, transformed into the distal-
+        // ring frame expected by the mechanical FK solver.
+        const previousRingPose=this.bonePoseToRingPose(previousPose);
+        const previousRingRotation=rotationVectorFromMatrix(previousRingPose.slice(0,3).map(r=>r.slice(0,3)));
+        const previousRingFkPose=[previousRingPose[0][3],previousRingPose[1][3],previousRingPose[2][3],...previousRingRotation];
         const recoverFn=(struts)=>{
           this.fkCallCount += 1;
-          const recovered=this.recoverPoseFromStruts(vector6(struts,'candidate struts'));
+          const recovered=this.recoverPoseFromStruts(
+            vector6(struts,'candidate struts'),previousRingFkPose.slice()
+          );
           return matrix4(recovered?.T_db_bone||recovered?.T_bone||recovered,'recovered distal-bone pose');
         };
         const result=this.candidateSearch(ideal,clinicalPose,recoverFn,state);
@@ -580,6 +602,7 @@
       generateTrajectory(){
         if(this.mode==='PYTHON_COMPAT'){
           this.dailyPoses=[];this.dailyStates=[];this.currentActualPose=clone4(this.startPose);
+          this.failureReport=null;
           this.fkCallCount=0;
           this.dayCandidateAttempts=[];this._activeStepScale=null;
           this.terminationReason=null;this.terminationMessage=null;this.status='running';
@@ -607,6 +630,7 @@
           return this.dailyPoses.map(clone4);
         }
         this.dailyPoses=[];this.dailyStates=[];this.currentActualPose=clone4(this.startPose);
+        this.failureReport=null;
         this.fkCallCount=0;
         this.dayCandidateAttempts=[];this._activeStepScale=null;
         this.stagnantDays=0;this.stagnantTranslationDays=0;this.stagnantRotationDays=0;
@@ -627,6 +651,13 @@
             this.status='incomplete';
             this.terminationReason=error.code==='DAILY_LIMITS_INFEASIBLE'?'daily_limits_infeasible':'fk_or_candidate_recovery_failed';
             this.terminationMessage=String(error&&error.message||error);
+            // Preserve the rejected day's trace separately from accepted day
+            // reports. A failed day has no accepted report row, but its search
+            // attempts are essential for diagnosing candidate infeasibility.
+            this.failureReport={day,code:error.code||null,message:this.terminationMessage,
+              previousPose:clone4(this.currentActualPose),
+              candidateAttempts:(this.dayCandidateAttempts||[]).map(a=>JSON.parse(JSON.stringify(a))),
+              fkCalls:this.fkCallCount||0};
             break;
           }
           if(this.stageComplete()){
@@ -721,6 +752,7 @@
           planner_configuration:{version:root.APP_CONFIG?.version||'fallback-defaults',completion_tolerance:{translation_mm:this.translationTolerance,rotation_degrees:this.rotationTolerance},daily_movement_limit:{translation_mm:this.transLimit,rotation_degrees:this.rotLimit},stagnation_window_days:this.stagnationWindow,primary_candidate_search:PLANNER_CONFIG.PRIMARY_SEARCH_STRATEGY,expanded_search_enabled:this.expandedSearchEnabled,expanded_search_strategy:PLANNER_CONFIG.EXPANDED_SEARCH_STRATEGY,expanded_neighborhood_radius_mm:PLANNER_CONFIG.EXPANDED_SEARCH_RADIUS_MM},
           termination_reason:this.terminationReason||null,
           termination_message:this.terminationMessage||null,
+          failure_report:this.failureReport?JSON.parse(JSON.stringify(this.failureReport)):null,
           daily_poses:this.dailyPoses.map(clone4),
           daily_ring_poses:this.dailyRingPoses.map(clone4),
           strut_array:this.dailyStrutLengths.map(v=>v.slice()),

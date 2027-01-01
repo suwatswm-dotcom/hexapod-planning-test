@@ -1,12 +1,30 @@
 <h2>Deformity</h2>
 
+<div class="mountingCard" id="treatmentAnatomyCard">
+  <h3>Treatment Anatomy</h3>
+  <div class="treatedBoneSelector" role="group" aria-label="Treated tibia laterality">
+    <div class="mountingLabel">Treated bone</div>
+    <div class="treatedBoneChoices">
+      <label class="treatedBoneOption" for="treated_tibia_left">
+        <input id="treated_tibia_left" type="radio" name="treated_tibia_laterality" value="left">
+        <span>Left tibia</span>
+      </label>
+      <label class="treatedBoneOption" for="treated_tibia_right">
+        <input id="treated_tibia_right" type="radio" name="treated_tibia_laterality" value="right">
+        <span>Right tibia</span>
+      </label>
+    </div>
+    <div class="mountingGuide" id="treatedAnatomyStatus" role="status" aria-live="polite">Not confirmed — select the treated side.</div>
+  </div>
+</div>
+
 <div class="mountingCard">
 
 <h3>Coronal Plane</h3>
 
 <div class="mountingRow">
 <div class="mountingLabel">AP Translation</div>
-<input id="ap_translation" type="number">
+<input id="ap_translation" type="number" step="1">
 <div class="unit">mm</div>
 
 <label>
@@ -27,7 +45,7 @@
 
 <div class="mountingRow">
 <div class="mountingLabel">AP Angulation</div>
-<input id="ap_angulation" type="number">
+<input id="ap_angulation" type="number" step="1">
 <div class="unit">°</div>
 
 <label>
@@ -54,7 +72,7 @@
 
 <div class="mountingRow">
 <div class="mountingLabel">LAT Translation</div>
-<input id="lat_translation" type="number">
+<input id="lat_translation" type="number" step="1">
 <div class="unit">mm</div>
 
 <label>
@@ -75,7 +93,7 @@
 
 <div class="mountingRow">
 <div class="mountingLabel">LAT Angulation</div>
-<input id="lat_angulation" type="number">
+<input id="lat_angulation" type="number" step="1">
 <div class="unit">°</div>
 
 <label>
@@ -101,7 +119,7 @@
 
 <div class="mountingRow">
 <div class="mountingLabel">Bone Length</div>
-<input id="bone_length" type="number">
+<input id="bone_length" type="number" step="1">
 <div class="unit">mm</div>
 
 <label>
@@ -122,7 +140,7 @@
 
 <div class="mountingRow">
 <div class="mountingLabel">Bone Rotation</div>
-<input id="bone_rotation" type="number">
+<input id="bone_rotation" type="number" step="1">
 <div class="unit">°</div>
 
 <label>
@@ -156,7 +174,7 @@ Location of Concern (LOC)
 
 <div class="mountingRow">
 <div class="mountingLabel">AP Offset</div>
-<input id="loc_ap_offset" type="number">
+<input id="loc_ap_offset" type="number" step="1">
 <div class="unit">mm</div>
 
 <label>
@@ -177,7 +195,7 @@ Location of Concern (LOC)
 
 <div class="mountingRow">
 <div class="mountingLabel">LAT Offset</div>
-<input id="loc_lat_offset" type="number">
+<input id="loc_lat_offset" type="number" step="1">
 <div class="unit">mm</div>
 
 <label>
@@ -198,7 +216,7 @@ Location of Concern (LOC)
 
 <div class="mountingRow">
 <div class="mountingLabel">Axial Offset</div>
-<input id="loc_axial_offset" type="number">
+<input id="loc_axial_offset" type="number" step="1">
 <div class="unit">mm</div>
 
 <label>
@@ -247,7 +265,7 @@ Location of Concern (LOC)
 </div>
 
 
-<script src="./deformity.js"></script>
+<script src="./deformity.js?v=R1172.9.1246-TREATMENT-LATERALITY"></script>
 
 
 

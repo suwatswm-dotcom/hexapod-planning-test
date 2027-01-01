@@ -11,13 +11,13 @@
  * Clinical geometric angles are outside this module.
  *
  * Browser dependencies: shared.js must be loaded first. This module reuses
- * buildSimulationAttachmentPoints() and simTransformPoint().
+ * ResolvedHardware.solverInterface and simTransformPoint(); legacy geometry remains fallback.
  */
 (function(root){
   'use strict';
 
   const DEFAULT_BOUNDS = [
-    [-120,120],[-120,120],[-250,-50],[-0.8,0.8],[-0.8,0.8],[-0.8,0.8]
+    [-120,120],[-120,120],[-300,300],[-0.8,0.8],[-0.8,0.8],[-Math.PI,Math.PI]
   ];
   const DEFAULT_INITIAL_POSE = [0,0,-145,0,0,0];
   const DEFAULT_SCALES = [50,50,50,0.25,0.25,0.25];
@@ -86,7 +86,43 @@
 
     const radius=options.anchorRadius===undefined?113.5:options.anchorRadius;
     const hardware=options.hardware||root.DEFAULT_SIMULATION_HARDWARE;
-    const geometry=options.geometry||root.buildSimulationAttachmentPoints(radius,hardware);
+    // H5.3.8: the active planner FK implementation consumes the same
+    // immutable ResolvedHardware contract as the mechanical FK module.
+    let resolvedHardware=options.resolvedHardware||null;
+    if(!options.geometry && !resolvedHardware && root.HardwareGeometryProvider &&
+       typeof root.HardwareGeometryProvider.getResolvedHardware==='function'){
+      const resolved=root.HardwareGeometryProvider.getResolvedHardware({anchorRadius:radius,hardware});
+      if(resolved && resolved.supported) resolvedHardware=resolved.resolvedHardware;
+    }
+    let geometry=options.geometry || (resolvedHardware && resolvedHardware.solverInterface) || null;
+    if(!geometry){
+      if(typeof root.buildSimulationAttachmentPoints!=='function')
+        throw new Error('No ResolvedHardware supplied and legacy geometry adapter is unavailable');
+      geometry=root.buildSimulationAttachmentPoints(radius,hardware);
+    }
+    if(resolvedHardware && geometry!==resolvedHardware.solverInterface){
+      const contract=options.referenceGeometryContract||null;
+      const permutation=contract&&contract.newToOldStrutIndices;
+      const validPermutation=Array.isArray(permutation)&&permutation.length===6&&
+        new Set(permutation).size===6&&permutation.every(i=>Number.isInteger(i)&&i>=0&&i<6);
+      const expectedFrameAngle=Number(contract?.frameRotationDeg)*Math.PI/180;
+      const c=Math.cos(expectedFrameAngle),s=Math.sin(expectedFrameAngle);
+      const expectedFrameTransfer=[[c,-s,0,0],[s,c,0,0],[0,0,-1,0],[0,0,0,1]];
+      const frameTransfer=contract?.frameTransfer;
+      const validFrameTransfer=Array.isArray(frameTransfer)&&frameTransfer.length===4&&frameTransfer.every((row,i)=>Array.isArray(row)&&row.length===4&&row.every((value,j)=>Number.isFinite(value)&&Math.abs(value-expectedFrameTransfer[i][j])<1e-12));
+      const validReferenceContract=!!contract&&
+        contract.contractType==='HexapodReferenceGeometryContract'&&
+        contract.schemaVersion==='1.1.0'&&contract.referenceRole==='DISTAL'&&validFrameTransfer&&
+        contract.sourceResolvedHardware===resolvedHardware&&
+        contract.sourceSolverInterface===resolvedHardware.solverInterface&&
+        contract.solverInterface===geometry&&
+        contract.sourceConfigurationFingerprint===(resolvedHardware.configurationFingerprint||null)&&
+        contract.resolverVersion===(resolvedHardware.resolverVersion||null)&&
+        contract.hardwareContractVersion===(resolvedHardware.contractVersion||null)&&
+        validPermutation&&Number.isFinite(Number(contract.frameRotationDeg));
+      if(!validReferenceContract)
+        throw new Error('Planner FK geometry must come directly from the supplied ResolvedHardware object or a validated reference geometry contract derived from that exact object');
+    }
     const bounds=options.bounds||DEFAULT_BOUNDS;
     const scales=options.scales||DEFAULT_SCALES;
     const initial=(options.initialPose||DEFAULT_INITIAL_POSE).slice();
@@ -168,16 +204,25 @@
       converged:success,
       reason:success?(converged?reason:'length-residual-tolerance'):reason,
       parameterization:'translation-plus-rotation-vector',
-      rotationConvention:'R=exp([w]x), column vectors, radians'
+      rotationConvention:'R=exp([w]x), column vectors, radians',
+      hardwareConfigurationFingerprint:resolvedHardware && resolvedHardware.configurationFingerprint || null,
+      hardwareContractVersion:resolvedHardware && resolvedHardware.contractVersion || null
     };
   }
 
-  const api={
-    rotationMatrixFromVector,
-    poseToTransform,
-    calculateStrutLengthsFromPose,
-    solvePlatformPoseFromStrutLengths
-  };
+  // Preserve the extended mechanics API loaded by mechanics.js.
+  // planner_mechanics.js supplies the planner FK implementations, but must
+  // not erase shared helpers such as surgeon-view seed generation.
+  const api=Object.assign({},
+    root.__HexapodMechanicsExtendedAPI || {},
+    root.HexapodMechanics || {},
+    {
+      rotationMatrixFromVector,
+      poseToTransform,
+      calculateStrutLengthsFromPose,
+      solvePlatformPoseFromStrutLengths
+    }
+  );
   root.HexapodMechanics=api;
   if(typeof module!=='undefined'&&module.exports) module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

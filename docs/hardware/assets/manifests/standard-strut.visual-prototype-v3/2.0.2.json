@@ -1,0 +1,109 @@
+{
+  "schemaVersion": "1.0.0",
+  "assetId": "asset.strut.standard.visual-prototype-v3",
+  "revision": "2.0.2",
+  "displayName": "Standard strut visual prototype V3",
+  "componentRef": {
+    "componentId": "project.strut.standard-visual-prototype",
+    "revision": "1.0.0"
+  },
+  "status": "draft",
+  "roles": {
+    "default": {
+      "uri": "models/struts/standard-v3/2.0.2/strut.glb",
+      "format": "glb",
+      "sha256": "b320887bdef88a822cd6d4e28e4d7fea20b47be08477cad7fa69a76d8ab0fe6f"
+    }
+  },
+  "coordinateFrame": {
+    "frameId": "standard-strut-v3-viewer-native-v2-0-2",
+    "handedness": "right",
+    "lengthUnit": "m",
+    "upAxis": "Y",
+    "forwardAxis": "Z",
+    "longitudinalAxis": "+Y",
+    "sourceLongitudinalAxis": "+Y after canonical child transforms are exposed",
+    "bakedAssetRotation": "No top-level orientation transform; canonical proximal-to-distal +Y frame is represented by the child-node transforms."
+  },
+  "assetToComponent": {
+    "targetFrameId": "project-standard-strut-visual-frame-v1",
+    "matrixLayout": "column-major",
+    "matrix": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "scene": {
+    "rootNodeName": "Scene",
+    "movingParts": []
+  },
+  "anchors": [
+    {
+      "anchorId": "proximal-hinge-centre",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "frameId": "standard-strut-v3-viewer-native-v2-0-2"
+    },
+    {
+      "anchorId": "distal-hinge-centre",
+      "position": [
+        0,
+        0.1508,
+        0
+      ],
+      "frameId": "standard-strut-v3-viewer-native-v2-0-2"
+    }
+  ],
+  "provenance": {
+    "sourceType": "project-created-visual-prototype",
+    "description": "Revision 2.0.2 corrects the GLB node hierarchy from 2.0.1. In 2.0.1, the top-level world-node matrix applied the 180-degree X rotation and +0.235 m translation, while child node matrices already contained the inverse adjustment; their composition cancelled the correction and left the actual hinge centres at Y=0.235 m and Y=0.0842 m. Revision 2.0.2 removes only the redundant top-level world-node matrix. The existing child transforms then place the proximal hinge centre at Y=0 and distal hinge centre at Y=+0.1508 m. No mesh vertex data or mechanical dimensions are changed.",
+    "sourceReference": "Standard Strut V3 revision 2.0.1; hierarchy audit R1172.9.72"
+  },
+  "validation": {
+    "status": "not-validated",
+    "validatorVersion": "R1172.9.72-glb-hierarchy-audit",
+    "checks": [
+      "Removed redundant top-level world node matrix; preserved all child node transforms and mesh vertex data",
+      "Offline composed-matrix audit: proximal spherical hinge centre = (0, 0, 0) m",
+      "Offline composed-matrix audit: distal spherical hinge centre = (0, +0.1508, 0) m",
+      "Offline feature audit: blue adjustment knob centre near proximal at +40.95 mm",
+      "Offline feature audit: silver locking collar centre near proximal at +32.85 mm",
+      "Browser treatment-animation verification pending",
+      "Mechanical interchangeability and clinical suitability not established"
+    ]
+  },
+  "assetRevision": "2.0.2",
+  "coordinateContract": {
+    "longitudinalAxis": "local +Y proximal-to-distal",
+    "proximalAnchorMm": [
+      0,
+      0,
+      0
+    ],
+    "distalAnchorMm": [
+      0,
+      150.8,
+      0
+    ],
+    "runtimeOrientationCorrectionRequired": false,
+    "orientationBakedIntoGlb": true,
+    "revision": "2.0.2"
+  }
+}

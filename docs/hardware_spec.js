@@ -48,12 +48,21 @@
     if(!frame || typeof frame !== 'object'){
       throw new TypeError('CASE.frame is required for anchor-radius resolution');
     }
+    const hardwareRef = (frame.hardwareConfiguration && frame.hardwareConfiguration.hardwareRef) || frame.hardwareRef || null;
+    if (hardwareRef) {
+      if (hardwareRef.hardwareId !== 'project.hexapod.measured-standard') {
+        throw new Error('Unsupported canonical hardware ID for anchor-radius derivation: ' + String(hardwareRef.hardwareId));
+      }
+      if (!['2.0.0', '2.0.1', '2.0.2', '2.0.3'].includes(hardwareRef.revision)) {
+        throw new Error('Unsupported measured-standard hardware revision: ' + String(hardwareRef.revision));
+      }
+      return spec.ring.anchorRadiusMm;
+    }
+    // Backward compatibility for CASEs that have not yet been migrated.
     const hardware=String(frame.hardware||'').trim();
     if(hardware==='Hexapod'){
       return spec.ring.anchorRadiusMm;
     }
-    // Backward compatibility for existing saved CASE files. This is the
-    // former temporary rule and is intentionally isolated to the legacy ID.
     if(hardware==='MAXFRAME'){
       const diameter=Number(frame.proximal_ring_diameter);
       if(!Number.isFinite(diameter)||diameter<=0){
@@ -61,7 +70,7 @@
       }
       return diameter/2+23.5;
     }
-    throw new Error('Unsupported CASE frame hardware for anchor-radius derivation: '+(hardware||'(missing)'));
+    throw new Error('Unsupported CASE frame hardware identity: '+(hardwareRef ? hardwareRef.hardwareId + '@' + hardwareRef.revision : (hardware||'(missing)')));
   }
 
   root.HardwareSpec = root.HardwareSpec || spec;

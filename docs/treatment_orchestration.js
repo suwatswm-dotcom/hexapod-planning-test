@@ -151,6 +151,8 @@
   }
 
   function assembleTreatmentResult(phaseResults){
+    const referenceRoles = Array.from(new Set(phaseResults.map(phase => String(phase.reference_role || 'PROXIMAL').toUpperCase())));
+    if(referenceRoles.length !== 1) fail('Treatment phases use inconsistent reference roles.');
     const mergedStruts = [];
     const mergedMetrics = [];
     const mergedDirections = [];
@@ -168,6 +170,7 @@
       totalDays += days;
     });
     return {
+      reference_role: referenceRoles[0],
       strut_array: mergedStruts,
       clinical_metrics: mergedMetrics,
       clinical_directions: mergedDirections,

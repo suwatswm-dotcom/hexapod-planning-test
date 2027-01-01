@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <base href="./">
 <script>
-window.APP_BUILD = "R1172.9.25";
+window.APP_BUILD = "R1515.17"
 window.APP_HOST_MODE = "static";
 window.appAssetUrl = function(path){
   const clean = String(path || "").replace(/^\/+/, "");
@@ -13,79 +13,130 @@ window.appAssetUrl = function(path){
 };
 </script>
 <title>Orthopedic Hexapod Planning & Simulation</title>
-<link rel="stylesheet" href="./shared.css?v=R1172.9.25">
+<link rel="stylesheet" href="./shared.css?v=R1506">
+
+<style id="r1468-diagnostic-visibility">
+  .developer-diagnostic, [data-developer-diagnostic="true"] { display:none !important; }
+  body.developer-mode .developer-diagnostic, body.developer-mode [data-developer-diagnostic="true"] { display:block !important; }
+  #plannerRuntimeDiagnosticPanel[data-runtime-state="error"], .developer-diagnostic[data-critical-state="error"] { display:block !important; }
+  /* R1468: an explicitly dismissed recovery monitor stays dismissed even while Developer Mode is ON. */
+  body.developer-mode #caseRecoveryDiagnosticPanel[data-user-dismissed="true"] { display:none !important; }
+  #caseRecoveryMonitorReopenR1092 { display:none !important; }
+  body.developer-mode #caseRecoveryMonitorReopenR1092[data-reopen-visible="true"] { display:block !important; }
+</style>
+
+
+<style id="r1515-7-header-account-control">
+#caseRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#caseRow .shell-field-label{font-size:14px;white-space:nowrap}
+#shellPatientName{width:118px;max-width:15vw;min-width:88px}
+#shellCaseName{width:118px;max-width:15vw;min-width:88px}
+@media(max-width:760px){#shellPatientName,#shellCaseName{width:92px;max-width:18vw;min-width:65px}#accountHeaderStatus{max-width:150px}}
+#accountHeaderStatus{font-size:12px;color:rgba(255,255,255,.88);max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:auto;text-align:right}
+#accountHeaderButton.account-connected{background:#166534;border-color:#86efac;color:#fff}
+#accountHeaderButton.account-standalone{background:#92400e;border-color:#fcd34d;color:#fff}
+#accountHeaderButton{margin-left:0;border:1px solid rgba(255,255,255,.65);border-radius:5px;background:transparent;color:#fff;font-weight:700;padding:7px 13px;cursor:pointer}
+#accountHeaderButton:hover,#accountHeaderButton:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#accountHeaderButton.account-connected:hover,#accountHeaderButton.account-connected:focus-visible{background:#166534}
+#accountHeaderButton.account-standalone:hover,#accountHeaderButton.account-standalone:focus-visible{background:#92400e}
+</style>
+<style id="r1515-5-single-row-navigation">
+#menu{display:flex;flex-flow:row nowrap;align-items:center;gap:0;white-space:nowrap;overflow-x:auto;overflow-y:hidden;max-width:100%;-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding-bottom:2px}
+#menu a{display:inline-flex;align-items:center;flex:0 0 auto;white-space:nowrap;line-height:1.25;padding:7px 10px;text-decoration:none}
+#menu a+a{border-left:1px solid rgba(255,255,255,.35)}
+#menu a:first-child{padding-left:0;padding-right:12px;font-weight:700}
+@media (max-width:760px){#menu a{padding:7px 8px;font-size:0.94em}}
+</style>
+
 </head>
 <body>
 <div id="header">
-<div id="title">- SPA - Orthopedic Hexapod Planning & Simulation · R1172.9.25</div>
-<div id="caseRow">Case : <input id="shellCaseName" value="Demo Case, x hard coded !!"></div>
-<div id="menu">
-<a href="#patient" data-workspace="patient">Patient</a> |
-<a href="#frame" data-workspace="frame">Frame</a> |
-<a href="#xray" data-workspace="xray">X-ray</a> |
-<a href="#deformity" data-workspace="deformity">Deformity</a> |
-<a href="#mounting" data-workspace="mounting">Mounting</a> |
-<a href="#phases" data-workspace="phases">Phases</a> |
-<a href="#treatment" data-workspace="treatment">Treatment</a> |
+<div id="title">- SPA - Orthopedic Hexapod Planning & Simulation · R1172.9.1253 · R1515.17</div>
+<div id="caseRow"><span class="shell-field-label">Patient :</span><input id="shellPatientName" type="text" readonly aria-label="Current patient name" placeholder="Patient name"><span class="shell-field-label">Case :</span><input id="shellCaseName" value="" aria-label="Current case name"><span id="accountHeaderStatus" aria-live="polite">Checking account…</span><button id="accountHeaderButton" type="button" data-workspace="account" aria-label="Open Account and Cases">Account</button></div>
+<div id="menu" aria-label="Application workspaces">
+<a href="#patient" data-workspace="patient">Patient</a>
+<a href="#frame" data-workspace="frame">Frame</a>
+<a href="#xray" data-workspace="xray">X-ray</a>
+<a href="#deformity" data-workspace="deformity">Deformity</a>
+<a href="#mounting" data-workspace="mounting">Mounting</a>
+<a href="#phases" data-workspace="phases">Phases</a>
+<a href="#treatment" data-workspace="treatment">Treatment</a>
 <a href="#reports" data-workspace="reports">Reports</a>
 </div>
 <hr>
 </div>
-<script src="./app_config.js?v=R1172.9.25"></script>
-<script src="./shared.js?v=R1172.9.25"></script>
+<script src="./app_config.js?v=R1515.17"></script>
+<script src="./shared.js?v=R1511"></script>
 
-<details style="padding:8px 10px;border-top:1px solid #888;font:12px/1.45 monospace;">
-  <summary>R1172.9.25 · Static-host-compatible browser architecture</summary>
-  <div role="status" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px;">
-Normal Planning: browser JavaScript, STRICT_JS completion-driven planner with up to 64 floor/ceil candidates, with expanded 729-neighborhood fallback when required.
-Prescription Verification: browser JavaScript.
-Python planner HTTP bridge: retired.
-STRICT_JS: checks actual recovered daily movement against the configured provisional engineering limits; incomplete/infeasible plans are rejected.
-Python planner implementation: retained in simulation_ui.py for offline/reference use.
-Completion tolerances and daily limits remain provisional engineering settings.
-SimulationFrameV1: published before on-demand Three.js iframe startup.
-CASE → mechanical parameters: browser JavaScript for active CASE sync; Python translator retained in simulation_ui.py as reference. Initial CASE factory and first-run bootstrap: browser JavaScript. window.currentCase is the only active CASE authority. syncCurrentCase() is a browser-local commit/parameter-translation boundary. IndexedDB and Supabase provide durable recovery; Flask has no CASE mirror or debug-log dependency. Legacy Python/Flask CASE and simulation endpoints retired.
-  </div>
-</details>
 <!-- R1154 browser FK shadow modules: shared.js must load first. -->
-<script src="./mechanics.js?v=R1172.8.0"></script>
+<script src="./mechanics.js?v=R1452" onload="window.__MECHANICS_SCRIPT_STATE='loaded'" onerror="window.__MECHANICS_SCRIPT_STATE='load-error'"></script>
 <!-- Browser planner dependency chain. Stable descriptive filenames; keep this order. -->
-<script src="./hardware_spec.js?v=R1172.8.0" onerror="window.__PLANNER_DEP_LOAD_ERRORS=(window.__PLANNER_DEP_LOAD_ERRORS||[]).concat('hardware_spec.js')"></script>
-<script src="./case_mechanics_recovery.js?v=R1172.8.0" onerror="window.__PLANNER_DEP_LOAD_ERRORS=(window.__PLANNER_DEP_LOAD_ERRORS||[]).concat('case_mechanics_recovery.js')"></script>
-<script src="./planner_mechanics.js?v=R1172.8.0" onerror="window.__PLANNER_DEP_LOAD_ERRORS=(window.__PLANNER_DEP_LOAD_ERRORS||[]).concat('planner_mechanics.js')"></script>
-<script src="./planner_candidates.js?v=R1172.9.25" onerror="window.__PLANNER_DEP_LOAD_ERRORS=(window.__PLANNER_DEP_LOAD_ERRORS||[]).concat('planner_candidates.js')"></script>
-<script src="./planner_trajectory.js?v=R1172.9.25" onerror="window.__PLANNER_DEP_LOAD_ERRORS=(window.__PLANNER_DEP_LOAD_ERRORS||[]).concat('planner_trajectory.js')"></script>
-<script src="./treatment_orchestration.js?v=R1172.8.0" onerror="window.__PLANNER_DEP_LOAD_ERRORS=(window.__PLANNER_DEP_LOAD_ERRORS||[]).concat('treatment_orchestration.js')"></script>
-<script src="./case_phase_executor.js?v=R1172.9.25" onerror="window.__PLANNER_DEP_LOAD_ERRORS=(window.__PLANNER_DEP_LOAD_ERRORS||[]).concat('case_phase_executor.js')"></script>
-<script src="./prescription_verification.js?v=R1172.8.0" onerror="window.__PLANNER_DEP_LOAD_ERRORS=(window.__PLANNER_DEP_LOAD_ERRORS||[]).concat('prescription_verification.js')"></script>
-<script src="./prescription_import.js?v=R1172.9.25" onerror="window.__PLANNER_DEP_LOAD_ERRORS=(window.__PLANNER_DEP_LOAD_ERRORS||[]).concat('prescription_import.js')"></script>
-<script src="./case_change_coordinator.js?v=R1172.8.0"></script>
-<script src="./workspace_manager.js?v=R1172.8.0"></script>
-<script src="./app_features.js?v=R1172.9.25"></script>
-<script src="./patient.js?v=R1172.8.8"></script>
-<script src="./frame.js?v=R1172.8.0"></script>
-<script src="./reconstruction.js?v=R1172.8.0"></script>
+<script src="./hardware/catalog/ring_full_measured_1_0_0.js?v=R1172.9.104"></script>
+<script src="./hardware/catalog/ring_full_measured_v1.js?v=R1172.9.104"></script>
+<script src="./hardware/catalog/ring_full_measured_1_0_2.js?v=R1291"></script>
+<script src="./hardware/catalog/ring_full_measured_1_0_3.js?v=R1291"></script>
+<script src="./hardware/catalog/ring_full_measured_1_0_4.js?v=R1345"></script>
+<script src="./hardware/catalog/ring_five_eighths_provisional_v1.js?v=R1172.9.104"></script>
+<script src="./hardware/catalog/hardware_catalog_r2.js?v=R1345"></script>
+<script src="./hardware/catalog/standard_struts_v1.js?v=H5-3.3"></script>
+<script src="./hardware/resolver/hardware_configuration.js?v=R1452"></script>
+<script src="./hardware/resolver/hardware_geometry_resolver.js?v=R1452"></script>
+<script src="./hardware/integration/reference_geometry_adapter.js?v=R1452"></script>
+<script src="./hardware/integration/geometry_provider.js?v=R1389"></script>
+<script src="./hardware/hardware_shadow.js?v=R1292"></script>
+<script src="./hardware_spec.js?v=R1292" onerror="window.__PLANNER_DEP_LOAD_ERRORS=(window.__PLANNER_DEP_LOAD_ERRORS||[]).concat('hardware_spec.js')"></script>
+<script src="./physical_reference_frame.js?v=R1477" onerror="window.__PLANNER_DEP_LOAD_ERRORS=(window.__PLANNER_DEP_LOAD_ERRORS||[]).concat('physical_reference_frame.js?v=R1477')"></script>
+<script src="./case_mechanics_recovery.js?v=R1452" onerror="window.__PLANNER_DEP_LOAD_ERRORS=(window.__PLANNER_DEP_LOAD_ERRORS||[]).concat('case_mechanics_recovery.js')"></script>
+<script src="./planner_mechanics.js?v=R1452" onerror="window.__PLANNER_DEP_LOAD_ERRORS=(window.__PLANNER_DEP_LOAD_ERRORS||[]).concat('planner_mechanics.js')"></script>
+<script>
+(function(){
+  const m=window.HexapodMechanics||{};
+  window.__MECHANICS_API_AUDIT={
+    mechanicsScriptState:window.__MECHANICS_SCRIPT_STATE||'unknown',
+    apiPresent:!!window.HexapodMechanics,
+    buildSurgeonViewInitialPoses:typeof m.buildSurgeonViewInitialPoses,
+    surgeonViewOrientation:typeof m.surgeonViewOrientation,
+    solvePlatformPoseFromStrutLengthsWithSurgeonViewInitialization:typeof m.solvePlatformPoseFromStrutLengthsWithSurgeonViewInitialization,
+    plannerSolver:typeof m.solvePlatformPoseFromStrutLengths
+  };
+})();
+</script>
+<script src="./planner_candidates.js?v=R1172.9.104" onerror="window.__PLANNER_DEP_LOAD_ERRORS=(window.__PLANNER_DEP_LOAD_ERRORS||[]).concat('planner_candidates.js')"></script>
+<script src="./planner_trajectory.js?v=R1452" onerror="window.__PLANNER_DEP_LOAD_ERRORS=(window.__PLANNER_DEP_LOAD_ERRORS||[]).concat('planner_trajectory.js')"></script>
+<script src="./treatment_orchestration.js?v=R1336-STRUT-IDENTITY-ENDPOINT-AUDIT" onerror="window.__PLANNER_DEP_LOAD_ERRORS=(window.__PLANNER_DEP_LOAD_ERRORS||[]).concat('treatment_orchestration.js')"></script>
+<script src="./case_phase_executor.js?v=R1452" onerror="window.__PLANNER_DEP_LOAD_ERRORS=(window.__PLANNER_DEP_LOAD_ERRORS||[]).concat('case_phase_executor.js')"></script>
+<script src="./prescription_verification.js?v=R1452" onerror="window.__PLANNER_DEP_LOAD_ERRORS=(window.__PLANNER_DEP_LOAD_ERRORS||[]).concat('prescription_verification.js?v=R1452')"></script>
+<script src="./prescription_import.js?v=R1471" onerror="window.__PLANNER_DEP_LOAD_ERRORS=(window.__PLANNER_DEP_LOAD_ERRORS||[]).concat('prescription_import.js')"></script>
+<script src="./case_change_coordinator.js?v=R1491"></script>
+<script src="./workspace_manager.js?v=R1496"></script>
+<script src="./app_features.js?v=R1172.9.104"></script>
+<script src="./patient.js?v=R1515.10"></script>
+<script src="./frame.js?v=R1463"></script>
+<script src="./reconstruction.js?v=R1172.9.122.4"></script>
+<script src="./reconstruction_mechanics_basis.js?v=R1172.9.122.7"></script>
 <script src="./reconstruction_synthetic_test.js?v=R1172.8.0"></script>
-<script src="./xray_reconstruction.js?v=R1172.8.8"></script>
-<script src="./case_file_service.js?v=R1172.8.7"></script>
+<script src="./xray_reconstruction.js?v=R1514"></script>
+<script src="./workflow_freshness.js?v=R1492"></script>
+<script src="./case_file_service.js?v=R1172.9.104"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="./supabase_case_storage.js?v=R1172.8.9"></script>
+<script src="./supabase_case_storage.js?v=R1515.1"></script>
+<script src="./account_case_service.js?v=R1515.3"></script>
+<script src="./account.js?v=R1515.17"></script>
+<script src="./account_session_bootstrap.js?v=R1515.2"></script>
 <script src="./connected_case_autosave.js?v=R1172.8.0"></script>
-<script src="./deformity.js?v=R1172.8.3"></script>
-<script src="./mounting.js?v=R1172.8.0"></script>
-<script src="./phases.js?v=R1172.8.0"></script>
-<script src="./treatment.js?v=R1172.9.25"></script>
-<script src="./case_recovery.js?v=R1172.8.7" onerror="window.__CASE_RECOVERY_SCRIPT_R1128_ERROR=true"></script>
-<script src="./diagnostics_manager.js?v=R1172.9.25"></script>
-<script src="./diagnostic_window_manager.js?v=R1172.8.0"></script>
-<script src="./diagnostics_modules.js?v=R1172.9.25"></script>
-<script src="./reports.js?v=R1172.8.0"></script>
-<script src="./app.js?v=R1172.8.7"></script>
-<div id="workspaceHost">SPA Loading...</div>
+<script src="./deformity.js?v=R1496"></script>
+<script src="./mounting.js?v=R1496"></script>
+<script src="./phases.js?v=R1496"></script>
+<script src="./treatment.js?v=R1496"></script>
+<script src="./case_recovery.js?v=R1468" onerror="window.__CASE_RECOVERY_SCRIPT_R1128_ERROR=true"></script>
+<script src="./diagnostics_bootstrap.js?v=R1514"></script>
+<script src="./reports.js?v=R1513"></script>
+<script src="./app.js?v=R1515.17"></script>
+<div id="workspaceHost"></div>
 <div id="statusBar">Status : <span id="statusText">Ready</span></div>
-<div id="plannerRuntimeDiagnosticPanel" role="status" aria-live="polite"
+<div id="plannerRuntimeDiagnosticPanel" class="developer-diagnostic runtime-diagnostic" role="status" aria-live="polite"
      style="font:12px/1.4 monospace; padding:6px 10px; border-top:1px solid #888; overflow-wrap:anywhere;">
-R1172.9.25 · BROWSER PLANNER · Initializing dependency chain.
+R1172.9.1253 · BROWSER PLANNER · Initializing dependency chain.
 </div>
 <script>
 (function(){
@@ -94,6 +145,7 @@ R1172.9.25 · BROWSER PLANNER · Initializing dependency chain.
   const checks=[
     ["APP_CONFIG",()=>!!window.APP_CONFIG],
     ["HardwareSpec",()=>!!window.HardwareSpec],
+    ["HardwareGeometryProvider",()=>!!window.HardwareGeometryProvider],
     ["HexapodCaseRecovery",()=>!!window.HexapodCaseRecovery],
     ["HexapodMechanics",()=>!!window.HexapodMechanics],
     ["HexapodPlannerCandidates",()=>!!window.HexapodPlannerCandidates],
@@ -106,13 +158,13 @@ R1172.9.25 · BROWSER PLANNER · Initializing dependency chain.
     const missing=checks.filter(item=>!item[1]()).map(item=>item[0]);
     const loadErrors=window.__PLANNER_DEP_LOAD_ERRORS||[];
     if(missing.length===0 && loadErrors.length===0){
-      panel.textContent="R1172.9.25 · BROWSER PLANNER READY · Normal Planning: STRICT_JS · 64 floor/ceil candidates · dynamic tolerance-aware objective switching · 64 candidates plus 729-neighborhood fallback · Prescription Verification: browser JavaScript · Python planner HTTP bridge retired";
+      panel.textContent="R1172.9.1253 · BROWSER PLANNER READY · Normal Planning: STRICT_JS · 64 floor/ceil candidates · dynamic tolerance-aware objective switching · 64 candidates plus 729-neighborhood fallback · Prescription Verification: browser JavaScript · Python planner HTTP bridge retired";
       panel.dataset.runtimeState="ready";
     }else{
       const details=[];
       if(loadErrors.length)details.push("Script URL failures: "+loadErrors.join(", "));
       if(missing.length)details.push("Missing APIs: "+missing.join(", "));
-      panel.textContent="R1172.9.25 · BROWSER PLANNER NOT READY · "+details.join(" · ");
+      panel.textContent="R1172.9.1253 · BROWSER PLANNER NOT READY · "+details.join(" · ");
       panel.dataset.runtimeState="error";
     }
   }
@@ -121,61 +173,4 @@ R1172.9.25 · BROWSER PLANNER · Initializing dependency chain.
 })();
 </script>
 
-<div id="caseChangeDiagnosticPanel" role="status" aria-live="polite"
-     style="font:12px/1.4 monospace; padding:6px 10px; border-top:1px solid #aaa; overflow-wrap:anywhere;"
-     data-event-state="initializing">
-R1145.2 · CASE CHANGE EVENTS · Connected WIP autosave / Standalone IndexedDB
-</div>
-<script>
-(function () {
-  const panel = document.getElementById("caseChangeDiagnosticPanel");
-  if (!panel) return;
-
-  function render() {
-    const api = window.CaseChangeCoordinator;
-    if (!api) {
-      panel.textContent = "R1145.2 CASE CHANGE EVENTS · Coordinator unavailable.";
-      panel.dataset.eventState = "error";
-      return;
-    }
-    const d = api.getDiagnostics();
-    const c = d.counters;
-    panel.textContent =
-      "R1145.2 CASE EVENTS · " +
-      "Mode: " + d.operatingMode +
-      " · Events: " + c.emitted +
-      " · Suppressed: " + c.suppressed +
-      " · Rejected: " + c.rejected +
-      " · Transactions: " + d.transactionDepth +
-      " · Persistence: " + (d.persistenceConnected
-        ? (d.operatingMode === "connected" ? "CONNECTED WIP ADAPTER READY" : "STANDALONE INDEXEDDB ACTIVE")
-        : "NOT CONNECTED / INACTIVE");
-    panel.dataset.eventState = c.lastError ? "warning" : "ready";
-  }
-
-  window.addEventListener("DOMContentLoaded", render);
-  window.addEventListener("case-change-diagnostics-updated", render);
-  window.addEventListener("application-operating-mode-changed", render);
-  render();
-})();
-</script>
-<div id="caseRecoveryDiagnosticPanel" role="status" aria-live="polite"
-     style="font:12px/1.4 monospace; padding:6px 10px; border-top:1px solid #aaa; overflow-wrap:anywhere;"
-     data-transition="idle">
-R1143 · LOCAL INDEXEDDB RECOVERY MONITOR · Active only in Standalone Mode.
-</div>
-<script>
-(function () {
-  const panel = document.getElementById("caseRecoveryDiagnosticPanel");
-  if (!panel) return;
-  window.addEventListener("DOMContentLoaded", function () {
-    if (window.__CASE_RECOVERY_SCRIPT_R1128_ERROR) {
-      panel.textContent = "R1143 RECOVERY SCRIPT FAILED TO LOAD. Check deployed /case_recovery.js filename/path and deployment.";
-    } else if (!window.__CASE_RECOVERY_SCRIPT_R1128_LOADED) {
-      panel.textContent = "R1143 RECOVERY SCRIPT DID NOT EXECUTE. Check browser console for a script parse/runtime error or stale cached app.";
-    }
-  }, { once: true });
-})();
-</script>
-</body>
-</html>
+<div id="caseChangeDiagnosticPanel" class="developer-diagnostic" hidden aria-hidden="true"></div>

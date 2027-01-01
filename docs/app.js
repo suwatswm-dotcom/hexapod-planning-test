@@ -132,6 +132,15 @@ window.onload = async function(){
     try {
         await WorkspaceManager.show("patient");
 
+        // R1515.8: pre-initialize the hidden Account & Cases workspace after Patient
+        // has installed the original control handlers. Its initializer moves the
+        // existing controls out of Patient without changing the visible workspace.
+        // This keeps the first Patient render clinical-only while preserving the
+        // established recovery/session startup sequence below.
+        if (window.WorkspaceManager && typeof window.WorkspaceManager.ensureInitialized === "function") {
+            await window.WorkspaceManager.ensureInitialized("account");
+        }
+
         // R1135: retain the R1129 automatic-recovery navigation barrier before allowing any workspace
         // enter() lifecycle to run. Navigation clicks during this period are
         // accepted and queued; they do not compete with the R869 installer.
@@ -172,10 +181,14 @@ window.onload = async function(){
                 localRecoveryStarted: false
             };
             if (status) status.textContent = "Sign in for Connected Mode. Local recovery is currently disabled.";
+            // R1515.13: unauthenticated first load opens Account & Cases after
+            // session verification and recovery barriers have settled.
+            await WorkspaceManager.show("account");
         }
     } catch (error) {
         console.error("R1145.2 application startup/recovery error:", error);
         try { await window.setApplicationOperatingMode("signed-out"); } catch (modeError) { console.error(modeError); }
+        try { await WorkspaceManager.show("account"); } catch (accountError) { console.error("Could not open Account & Cases after startup failure.", accountError); }
     } finally {
         window.__APP_STARTUP_STATE = "ready";
         resolveAppStartupReady(true);
@@ -195,7 +208,7 @@ window.onload = async function(){
 function initializeAppNavigation(){
 
     const links =
-        document.querySelectorAll("#menu a");
+        document.querySelectorAll("#menu a, #accountHeaderButton");
 
     links.forEach(link=>{
 
@@ -226,7 +239,7 @@ function initializeAppNavigation(){
             }
 
             const mode = window.__APP_OPERATING_MODE;
-            if (page !== "patient" && mode !== "connected" && mode !== "standalone") {
+            if (page !== "patient" && page !== "account" && mode !== "connected" && mode !== "standalone") {
                 const status = document.getElementById("statusText");
                 if (status) status.textContent = "ACCESS BLOCKED · Sign in for Connected Mode on the Patient page.";
                 return;
@@ -237,6 +250,7 @@ function initializeAppNavigation(){
                 return;
             }
             await WorkspaceManager.show(page);
+            window.refreshShellPatientName?.();
 
         };
 

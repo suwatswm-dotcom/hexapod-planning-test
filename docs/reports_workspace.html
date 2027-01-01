@@ -1,19 +1,64 @@
-<h2>Report</h2>
+<h2>Clinical Report</h2>
 
-
-
-<br>
-
-<div id="buttons">
-
-    <button id="genReportButton">
-
-        Generate Reportx
-
-    </button>
-
+<div class="clinical-report-toolbar">
+  <button id="genReportButton" type="button">Generate / Refresh Report</button>
+  <button id="printReportButton" type="button">Print / Save as PDF</button>
+  <span id="clinicalReportStatus" role="status" aria-live="polite">Preparing report preview…</span>
 </div>
 
-<script src="./reports.js"></script>
-    
+<div id="clinicalReportPreview" class="clinical-report-preview" aria-live="polite"></div>
+
+<style>
+  .clinical-report-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 16px}
+  .clinical-report-toolbar span{font-size:12px;color:#475569}
+  .clinical-report-preview{background:#e8edf2;padding:16px;border-radius:8px;overflow:auto}
+  .clinical-report-document{max-width:900px;margin:0 auto;background:#fff;color:#172033;font-family:Arial,Helvetica,sans-serif;box-shadow:0 2px 12px rgba(15,23,42,.12)}
+  .clinical-report-page{padding:28mm 22mm 22mm;min-height:245mm;box-sizing:border-box;page-break-after:always;break-after:page}
+  .clinical-report-page:last-of-type,.clinical-report-last{page-break-after:auto;break-after:auto}
+  .clinical-report-cover{display:flex;flex-direction:column;justify-content:space-between;min-height:275mm;background:linear-gradient(180deg,#fff 0%,#f8fafc 100%)}
+  .clinical-report-brand{font-size:11px;font-weight:700;letter-spacing:1.7px;color:#334155}
+  .clinical-report-cover-rule{height:5px;background:#334155;margin-top:16px}
+  .clinical-report-cover-content{margin-top:28mm}
+  .clinical-report-kicker{font-size:10px;font-weight:700;letter-spacing:1.5px;color:#64748b;margin-bottom:10px}
+  .clinical-report-document h1{font-size:29px;line-height:1.15;margin:0 0 18px;color:#0f172a}
+  .clinical-report-document h2{font-size:16px;margin:24px 0 10px;color:#1e293b;border-bottom:1px solid #cbd5e1;padding-bottom:6px}
+  .clinical-report-document h3{font-size:13px;margin:18px 0 6px}
+  .clinical-report-cover-case{font-size:18px;color:#475569;margin:0 0 28px}
+  .clinical-report-cover-details{display:grid;grid-template-columns:1fr 1fr;gap:18px 24px;margin-top:28px}
+  .clinical-report-cover-details div,.clinical-report-meta-grid div{display:flex;flex-direction:column;gap:4px}
+  .clinical-report-cover-details span,.clinical-report-meta-grid span{font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:#64748b}
+  .clinical-report-cover-details strong,.clinical-report-meta-grid strong{font-size:14px;font-weight:600;color:#0f172a;overflow-wrap:anywhere}
+  .clinical-report-cover-footer{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #cbd5e1;padding-top:10px;font-size:10px;color:#64748b}
+  .clinical-report-intro{color:#475569;font-size:12px;margin:0 0 16px}
+  .clinical-report-kv,.clinical-report-schedule{width:100%;border-collapse:collapse;font-size:11px}
+  .clinical-report-kv th,.clinical-report-kv td,.clinical-report-schedule th,.clinical-report-schedule td{border:1px solid #cbd5e1;padding:8px 9px;text-align:left;vertical-align:top}
+  .clinical-report-kv th{width:48%;background:#f8fafc;font-weight:600}
+  .clinical-report-schedule thead th{background:#e2e8f0;font-weight:700;text-align:center}
+  .clinical-report-schedule tbody th{background:#f8fafc;white-space:nowrap}
+  .clinical-report-schedule td{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .clinical-report-schedule td:nth-child(2){text-align:center}
+  .clinical-report-hardware-struts{font-size:9px;table-layout:fixed}
+  .clinical-report-hardware-struts th,.clinical-report-hardware-struts td{overflow-wrap:anywhere;padding:6px 5px}
+  .clinical-report-meta-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0 18px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0}
+  .clinical-report-note{font-size:11px;color:#92400e;background:#fffbeb;border-left:3px solid #d97706;padding:8px}
+  .clinical-report-empty{font-size:12px;color:#64748b;padding:12px;background:#f8fafc;border:1px dashed #cbd5e1}
+  .clinical-report-error{color:#991b1b;padding:12px;background:#fef2f2}
+  .clinical-report-footnote{font-size:9px;color:#64748b;margin-top:7px}
+  .clinical-report-document-footer{padding:10px 22mm 16px;font-size:9px;color:#64748b;border-top:1px solid #e2e8f0}
+  @media(max-width:650px){.clinical-report-preview{padding:6px}.clinical-report-page{padding:18px;min-height:0}.clinical-report-cover{min-height:620px}.clinical-report-cover-content{margin-top:70px}.clinical-report-meta-grid{grid-template-columns:1fr 1fr}.clinical-report-document h1{font-size:24px}.clinical-report-schedule{font-size:9px}.clinical-report-schedule th,.clinical-report-schedule td{padding:5px 3px}}
+  @media print{
+    @page{size:A4 portrait;margin:0}
+    body{background:#fff!important}
+    .clinical-report-toolbar{display:none!important}
+    .clinical-report-preview{background:#fff!important;padding:0!important;border:0!important;overflow:visible!important}
+    .clinical-report-document{max-width:none!important;margin:0!important;box-shadow:none!important}
+    .clinical-report-page{width:210mm;min-height:297mm;padding:22mm 18mm 18mm;page-break-after:always;break-after:page}
+    .clinical-report-cover{min-height:297mm}
+    .clinical-report-page:last-of-type,.clinical-report-last{page-break-after:auto;break-after:auto}
+    .clinical-report-document-footer{padding:8mm 18mm}
+    .clinical-report-schedule tr{break-inside:avoid;page-break-inside:avoid}
+    .clinical-report-schedule thead{display:table-header-group}
+    .clinical-report-document h1,.clinical-report-document h2{break-after:avoid;page-break-after:avoid}
+  }
+</style>
 

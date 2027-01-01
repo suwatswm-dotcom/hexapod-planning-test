@@ -13,10 +13,6 @@
 
   const SELECTED_CASE_KEY = 'orthopedic.supabaseCaseStorage.selectedCaseId.v1';
   const DEBOUNCE_MS = 1200;
-  const TRACE_LIMIT = 100;
-  const traceEntries = [];
-  let traceArea = null;
-  let traceCopyStatus = null;
   const state = {
     timer: null,
     suspended: false,
@@ -108,55 +104,8 @@
     panel.appendChild(button);
     state.reconcileButton = button;
 
-    const traceHeading = global.document.createElement('div');
-    traceHeading.textContent = 'R1146.5 SAVE TRACE · newest events at bottom';
-    traceHeading.style.cssText = 'margin-top:8px;font-weight:600;';
-    panel.appendChild(traceHeading);
-
-    traceArea = global.document.createElement('textarea');
-    traceArea.id = 'connectedAutosaveTraceLog';
-    traceArea.readOnly = true;
-    traceArea.rows = 7;
-    traceArea.setAttribute('aria-label', 'Connected WIP save diagnostic log');
-    traceArea.style.cssText = 'display:block;box-sizing:border-box;width:100%;max-width:100%;margin-top:4px;font:11px/1.35 monospace;white-space:pre;overflow:auto;';
-    traceArea.value = 'Waiting for the next WIP save diagnostic event…';
-    panel.appendChild(traceArea);
-
-    const copyButton = global.document.createElement('button');
-    copyButton.type = 'button';
-    copyButton.textContent = 'Copy Diagnostic Log';
-    copyButton.style.cssText = 'margin-top:5px;font:inherit;padding:4px 9px;cursor:pointer;';
-    copyButton.addEventListener('click', async () => {
-      const text = traceEntries.map(entry => JSON.stringify(entry)).join('\n') || 'No WIP save diagnostic events captured.';
-      let copied = false;
-      try {
-        if (global.navigator?.clipboard?.writeText) {
-          await global.navigator.clipboard.writeText(text);
-          copied = true;
-        }
-      } catch (_) { /* iOS Safari may deny clipboard API outside a secure gesture context. */ }
-      if (!copied && traceArea) {
-        traceArea.focus();
-        traceArea.select();
-        try { copied = !!global.document.execCommand?.('copy'); } catch (_) { copied = false; }
-      }
-      if (traceCopyStatus) traceCopyStatus.textContent = copied
-        ? 'Copied. Paste the log into this chat.'
-        : 'Text selected; use Copy from the iPad selection menu.';
-    });
-    panel.appendChild(copyButton);
-    traceCopyStatus = global.document.createElement('span');
-    traceCopyStatus.style.cssText = 'display:block;margin-top:3px;';
-    panel.appendChild(traceCopyStatus);
   }
 
-  function appendTrace(detail) {
-    const entry = detail && typeof detail === 'object' ? detail : { value: String(detail) };
-    traceEntries.push(entry);
-    if (traceEntries.length > TRACE_LIMIT) traceEntries.splice(0, traceEntries.length - TRACE_LIMIT);
-    if (traceArea) traceArea.value = traceEntries.map(item => JSON.stringify(item)).join('\n');
-    if (traceArea) traceArea.scrollTop = traceArea.scrollHeight;
-  }
 
   function isEligible() {
     if (state.suspended) return false;
@@ -356,7 +305,6 @@
     schedule();
   }
 
-  global.addEventListener('supabase-wip-save-diagnostic', event => appendTrace(event?.detail || { stage: 'diagnostic-event-without-detail' }));
   global.addEventListener('case-data-changed', onCaseChange);
   global.addEventListener('case-change-diagnostics-updated', event => {
     if (Number(event?.detail?.transactionDepth || 0) > 0) {

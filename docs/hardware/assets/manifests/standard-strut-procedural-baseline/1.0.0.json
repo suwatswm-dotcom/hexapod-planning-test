@@ -1,0 +1,105 @@
+{
+  "schemaVersion": "1.0.0",
+  "assetId": "asset.strut.procedural-baseline.control",
+  "revision": "1.0.0",
+  "displayName": "Procedural Standard Strut Baseline \u2014 TEST162 Control",
+  "componentRef": {
+    "componentId": "project.strut.standard-visual-prototype",
+    "revision": "1.0.0"
+  },
+  "status": "draft",
+  "roles": {
+    "default": {
+      "uri": "models/struts/procedural-baseline/1.0.0/strut.glb",
+      "format": "glb",
+      "sha256": "145e172b7d2f5c364b225fbb83c4b3193145b50e9dc82fe2bef0410cd3adc225"
+    }
+  },
+  "coordinateFrame": {
+    "frameId": "procedural-strut-baseline-export-v1",
+    "handedness": "right",
+    "lengthUnit": "m",
+    "upAxis": "Y",
+    "forwardAxis": "Z",
+    "longitudinalAxis": "local +Y as exported; unmodified"
+  },
+  "assetToComponent": {
+    "targetFrameId": "project-standard-strut-visual-frame-v1",
+    "matrixLayout": "column-major",
+    "matrix": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "scene": {
+    "rootNodeName": "GLTF scene root",
+    "movingParts": []
+  },
+  "anchors": [
+    {
+      "anchorId": "proximal-hinge-centre",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "frameId": "procedural-strut-baseline-export-v1"
+    },
+    {
+      "anchorId": "distal-hinge-centre",
+      "position": [
+        0,
+        0.112,
+        0
+      ],
+      "frameId": "procedural-strut-baseline-export-v1"
+    }
+  ],
+  "provenance": {
+    "sourceType": "user-supplied-export-from-procedural-strut",
+    "sourceReference": "H5_5_9_UNIFIED_HARDWARE_VISUAL_COMPARISON.zip / hardware_test_assets/standard_strut_procedural_baseline_v1.glb",
+    "description": "Unmodified procedural baseline GLB used as a controlled comparison asset. TEST162 changes only asset registration and viewer selection; it does not modify GLB geometry, node transforms, orientation, or parent assembly logic."
+  },
+  "validation": {
+    "status": "not-validated",
+    "validatorVersion": "H5.5.32-TEST162",
+    "checks": [
+      "Original GLB binary copied without modification",
+      "Separate asset ID and revision registered",
+      "Viewer uses existing AssetLoader",
+      "No runtime corrective rotation or end-for-end conversion",
+      "Browser orientation and endpoint attachment confirmation pending"
+    ]
+  },
+  "assetRevision": "1.0.0",
+  "coordinateContract": {
+    "longitudinalAxis": "as exported; expected local +Y",
+    "proximalAnchorMm": [
+      0,
+      0,
+      0
+    ],
+    "distalAnchorMm": [
+      0,
+      112,
+      0
+    ],
+    "runtimeOrientationCorrectionRequired": false,
+    "orientationBakedIntoGlb": false,
+    "note": "This is a control experiment, not a canonicalized production asset."
+  }
+}

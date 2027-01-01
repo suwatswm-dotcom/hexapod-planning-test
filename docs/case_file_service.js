@@ -148,13 +148,13 @@
       return true;
     });
   }
-  async function saveCaseToDevice(){
+  async function saveCaseToDevice(options={}){
     return queueOperation(async()=>{
       emitStatus('saving','Saving portable case · flushing AP/LAT autosave and building ZIP…');
       if(typeof global.commitPatientAndMetadata==='function') await global.commitPatientAndMetadata();
       else if(typeof global.commitPatient==='function') await global.commitPatient();
       await waitForBridge();
-      const result = await global.exportCaseBundleFromWorkspace();
+      const result = await global.exportCaseBundleFromWorkspace({fileName: options?.fileName});
       if(result===true){
         portableDirty = false;
         nonXrayDirty = false;
@@ -446,12 +446,68 @@ async function r864ValidateBundleFile(file){
     return {lines,files,manifest,caseData,observations};
 }
 
+// R1172.9.101 — Compact only the exported CASE clone. The live planner result
+// retains every candidate alternative for in-session diagnostics; ordinary
+// portable CASE bundles retain attempt summaries but omit nested alternatives.
+function r904CompactCaseSnapshotForBundle(caseSnapshot){
+    if(!caseSnapshot || typeof caseSnapshot!=='object' || Array.isArray(caseSnapshot)) throw new Error('The current CASE snapshot must be a JSON object.');
+    // The bundle writer already requires JSON-serializable CASE data. Use the
+    // same contract to make a detached export copy and never mutate live CASE.
+    const snapshot=JSON.parse(JSON.stringify(caseSnapshot));
+    const summary={dayReportCount:0,candidateAttemptSummaryCount:0,candidateAlternativesOmitted:0};
+    const visited=new Set();
+    function visit(node){
+        if(!node || typeof node!=='object' || visited.has(node)) return;
+        visited.add(node);
+        if(Array.isArray(node.day_reports)){
+            summary.dayReportCount+=node.day_reports.length;
+            let localAttemptSummaryCount=0;
+            let localCandidateAlternativesOmitted=0;
+            for(const row of node.day_reports){
+                if(!row || typeof row!=='object') continue;
+                for(const key of ['candidate_attempts','candidateAttempts']){
+                    const attempts=row[key];
+                    if(!Array.isArray(attempts)) continue;
+                    for(const attempt of attempts){
+                        if(!attempt || typeof attempt!=='object') continue;
+                        summary.candidateAttemptSummaryCount++;
+                        localAttemptSummaryCount++;
+                        if(Array.isArray(attempt.candidates)){
+                            summary.candidateAlternativesOmitted+=attempt.candidates.length;
+                            localCandidateAlternativesOmitted+=attempt.candidates.length;
+                            delete attempt.candidates;
+                        }
+                    }
+                }
+            }
+            node.planner_candidate_trace_persistence={
+                schemaVersion:'1.0.0',
+                mode:'SUMMARY_ONLY',
+                candidateHistoryPersisted:false,
+                candidateAttemptSummariesPersisted:true,
+                dayReportCount:node.day_reports.length,
+                candidateAttemptSummaryCount:localAttemptSummaryCount,
+                candidateAlternativesOmitted:localCandidateAlternativesOmitted
+            };
+        }
+        if(Array.isArray(node)){
+            for(const item of node) visit(item);
+        } else {
+            for(const value of Object.values(node)) visit(value);
+        }
+    }
+    visit(snapshot);
+    return {snapshot,summary};
+}
+
 async function r904BuildBundle(caseSnapshot, records, exporterBuild='R904'){
     if(!caseSnapshot || typeof caseSnapshot!=='object' || Array.isArray(caseSnapshot)) throw new Error('The current CASE snapshot must be a JSON object.');
     if(!records || typeof records!=='object') throw new Error('AP/LAT export records are required.');
+    const compacted=r904CompactCaseSnapshotForBundle(caseSnapshot);
+    const exportCase=compacted.snapshot;
     const files=[];
-    const manifest={bundleFormat:'orthopedic-case-bundle',bundleFormatVersion:'1.1.0',exporterBuild,exportedAt:new Date().toISOString(),caseFile:'case.json',caseSchemaVersion:caseSnapshot?.metadata?.version??null,caseName:caseSnapshot?.metadata?.case_name??null,integrity:{algorithm:'SHA-256',scope:'all listed members except manifest.json'},images:[],observations:[],members:[]};
-    const caseBytes=r863BytesFromText(JSON.stringify(caseSnapshot,null,2));
+    const manifest={bundleFormat:'orthopedic-case-bundle',bundleFormatVersion:'1.1.0',exporterBuild,exportedAt:new Date().toISOString(),caseFile:'case.json',caseSchemaVersion:exportCase?.metadata?.version??null,caseName:exportCase?.metadata?.case_name??null,integrity:{algorithm:'SHA-256',scope:'all listed members except manifest.json'},images:[],observations:[],members:[]};
+    const caseBytes=r863BytesFromText(JSON.stringify(exportCase,null,2));
     files.push({path:'case.json',bytes:caseBytes});
     manifest.members.push({path:'case.json',kind:'case',byteLength:caseBytes.length,sha256:await r863Sha256Hex(caseBytes)});
     for(const view of ['AP','LAT']){
@@ -486,8 +542,8 @@ async function r904BuildBundle(caseSnapshot, records, exporterBuild='R904'){
     const manifestBytes=r863BytesFromText(JSON.stringify(manifest,null,2));
     files.push({path:'manifest.json',bytes:manifestBytes});
     const blob=r863ZipStore(files);
-    const caseName=r863SafeStem(caseSnapshot?.metadata?.case_name||caseSnapshot?.patient?.patient_id||'case');
-    return {blob,caseName,memberCount:files.length,manifest};
+    const caseName=r863SafeStem(exportCase?.metadata?.case_name||exportCase?.patient?.patient_id||'case');
+    return {blob,caseName,memberCount:files.length,manifest,casePersistenceSummary:compacted.summary};
 }
 
 
@@ -517,6 +573,7 @@ function r904BuildWipRecord(view, validated){
       bytesFromText:r863BytesFromText, sha256Hex:r863Sha256Hex, zipStore:r863ZipStore,
       safeStem:r863SafeStem, safeImageExtension:r863SafeImageExtension,
       buildBundle:r904BuildBundle,
+      compactCaseSnapshotForBundle:r904CompactCaseSnapshotForBundle,
       // R1139 compatibility alias: the validated importer calls buildLiveRecord;
       // R904 implemented the same pure conversion under buildWipRecord.
       // Keep both names so existing archive callers retain their contract.

@@ -33,7 +33,9 @@ if (window.WorkspaceManager) {
                 },
 
             leave:
-                async function(){}
+                async function(){
+                    return window.validateWorkspaceDirectionsBeforeLeave("phases");
+                }
         }
     );
 

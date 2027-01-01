@@ -1,0 +1,91 @@
+{
+  "schemaVersion": "1.0.0",
+  "assetId": "asset.strut.standard.visual-prototype-v3",
+  "revision": "1.0.2",
+  "displayName": "Standard strut visual prototype V3",
+  "componentRef": {
+    "componentId": "project.strut.standard-visual-prototype",
+    "revision": "1.0.0"
+  },
+  "status": "draft",
+  "roles": {
+    "default": {
+      "uri": "models/struts/standard-v3/1.0.2/strut.glb",
+      "format": "glb",
+      "sha256": "0715374905b47d2b1309e454f546e2efe57404794c885a7a1ec1e3e14141b4f9"
+    }
+  },
+  "coordinateFrame": {
+    "frameId": "standard-strut-v3-asset-local-v2",
+    "handedness": "right",
+    "lengthUnit": "m",
+    "upAxis": "Y",
+    "forwardAxis": "Z",
+    "longitudinalAxis": "-Y",
+    "sourceLongitudinalAxis": "+Z",
+    "bakedAssetRotation": "+90 degrees about X (H5.5.18 reference orientation), plus 180-degree longitudinal roll baked into revision 1.0.2"
+  },
+  "assetToComponent": {
+    "targetFrameId": "project-standard-strut-visual-frame-v1",
+    "matrixLayout": "column-major",
+    "matrix": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "scene": {
+    "rootNodeName": "Scene",
+    "movingParts": []
+  },
+  "anchors": [
+    {
+      "anchorId": "proximal-hinge-centre",
+      "position": [
+        0,
+        -0.0044,
+        0
+      ],
+      "frameId": "standard-strut-v3-asset-local-v2"
+    },
+    {
+      "anchorId": "distal-hinge-centre",
+      "position": [
+        0,
+        -0.1552,
+        0
+      ],
+      "frameId": "standard-strut-v3-asset-local-v2"
+    }
+  ],
+  "provenance": {
+    "sourceType": "project-created-visual-prototype",
+    "description": "Standard Strut Visual Prototype V3. Visual integration asset only; detailed dimensions, internal construction and manufacturer geometry are not validated. Revision 1.0.2 is derived from 1.0.1 with a 180-degree roll baked into the complete scene about its longitudinal Y axis. Hinge-centre anchors and longitudinal direction are preserved. The viewer retains its X-axis direction correction; no additional runtime longitudinal clocking rotation is applied.",
+    "sourceReference": "Standard Strut Visual Prototype V3 revision 1.0.0; H5.5.18 +90 degree X reference transform"
+  },
+  "validation": {
+    "status": "not-validated",
+    "validatorVersion": "H5.5.25-asset-roll",
+    "checks": [
+      "Source revision 1.0.1 GLB loaded and re-exported as revision 1.0.2",
+      "Applied 180-degree roll about the longitudinal scene Y axis to the complete scene",
+      "Proximal and distal hinge-centre anchor coordinates remain unchanged",
+      "Longitudinal hinge-centre interval remains 150.8 mm",
+      "Named geometry and scene nodes retained",
+      "Browser visual confirmation of locking-hardware direction pending"
+    ]
+  }
+}

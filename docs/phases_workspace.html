@@ -48,7 +48,10 @@
     
         </div>
 
-<div class="sectionTitle">TARGET</div>
+<div class="phaseTargetHeader">
+    <div class="sectionTitle">TARGET</div>
+    <button id="phase_zero_targets" class="phaseActionButton" type="button">Zero targets</button>
+</div>
 <!-- Phase TARGET controls use phase_* IDs/names to avoid radio-group and ID collisions with Deformity. -->
 
 <div class="mountingCard">
@@ -62,6 +65,7 @@
 <label><input id="phase_ap_translation_lateral" type="radio" name="phase_ap_translation_direction" value="lateral"><span>Lateral</span></label>
 <label><input id="phase_ap_translation_medial" type="radio" name="phase_ap_translation_direction" value="medial"><span>Medial</span></label>
 <div class="mountingGuide">??</div>
+<button id="phase_restore_ap_translation" class="phaseRestoreButton" type="button" title="Restore this target from the preceding phase">Restore</button>
 </div>
 
 <div class="mountingRow">
@@ -71,6 +75,7 @@
 <label><input id="phase_ap_angulation_valgus" type="radio" name="phase_ap_angulation_direction" value="valgus"><span>Valgus</span></label>
 <label><input id="phase_ap_angulation_varus" type="radio" name="phase_ap_angulation_direction" value="varus"><span>Varus</span></label>
 <div class="mountingGuide">??</div>
+<button id="phase_restore_ap_angulation" class="phaseRestoreButton" type="button" title="Restore this target from the preceding phase">Restore</button>
 </div>
 
 </div>
@@ -87,6 +92,7 @@
 <label><input id="phase_lat_translation_anterior" type="radio" name="phase_lat_translation_direction" value="anterior"><span>Anterior</span></label>
 <label><input id="phase_lat_translation_posterior" type="radio" name="phase_lat_translation_direction" value="posterior"><span>Posterior</span></label>
 <div class="mountingGuide">??</div>
+<button id="phase_restore_lat_translation" class="phaseRestoreButton" type="button" title="Restore this target from the preceding phase">Restore</button>
 </div>
 
 <div class="mountingRow">
@@ -96,6 +102,7 @@
 <label><input id="phase_lat_angulation_anterior" type="radio" name="phase_lat_angulation_direction" value="anterior"><span>Anterior</span></label>
 <label><input id="phase_lat_angulation_posterior" type="radio" name="phase_lat_angulation_direction" value="posterior"><span>Posterior</span></label>
 <div class="mountingGuide">??</div>
+<button id="phase_restore_lat_angulation" class="phaseRestoreButton" type="button" title="Restore this target from the preceding phase">Restore</button>
 </div>
 
 </div>
@@ -112,6 +119,7 @@
 <label><input id="phase_bone_length_short" type="radio" name="phase_bone_length_direction" value="short"><span>Too Short</span></label>
 <label><input id="phase_bone_length_long" type="radio" name="phase_bone_length_direction" value="long"><span>Too Long</span></label>
 <div class="mountingGuide">??</div>
+<button id="phase_restore_bone_length" class="phaseRestoreButton" type="button" title="Restore this target from the preceding phase">Restore</button>
 </div>
 
 <div class="mountingRow">
@@ -121,6 +129,7 @@
 <label><input id="phase_bone_rotation_internal" type="radio" name="phase_bone_rotation_direction" value="internal"><span>Internal</span></label>
 <label><input id="phase_bone_rotation_external" type="radio" name="phase_bone_rotation_direction" value="external"><span>External</span></label>
 <div class="mountingGuide">??</div>
+<button id="phase_restore_bone_rotation" class="phaseRestoreButton" type="button" title="Restore this target from the preceding phase">Restore</button>
 </div>
 
     </div>

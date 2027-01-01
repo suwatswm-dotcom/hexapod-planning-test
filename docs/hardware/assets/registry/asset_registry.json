@@ -1,0 +1,107 @@
+{
+  "schemaVersion": "1.0.0",
+  "registryId": "project.hardware-visual-assets",
+  "description": "Versioned visual asset registry. TEST163 registers the unmodified procedural baseline as a separately identified standard-strut visual asset and selects it in the animation viewer. Existing ring and Standard Strut V3 records are retained. R1172.9.83 adds provisional 11-hole-open 5/8 ring GLB variants.",
+  "assets": [
+    {
+      "assetId": "asset.ring.proximal.master-tab",
+      "revision": "1.0.0",
+      "manifestUri": "manifests/proximal.master-tab/1.0.0.json",
+      "componentRef": {
+        "componentId": "project.ring.full-measured",
+        "revision": "1.0.0"
+      },
+      "status": "draft"
+    },
+    {
+      "assetId": "asset.ring.distal.standard-tabs",
+      "revision": "1.0.0",
+      "manifestUri": "manifests/distal.standard-tabs/1.0.0.json",
+      "componentRef": {
+        "componentId": "project.ring.full-measured",
+        "revision": "1.0.0"
+      },
+      "status": "draft"
+    },
+    {
+      "assetId": "asset.strut.standard.visual-prototype-v3",
+      "revision": "2.0.1",
+      "manifestUri": "manifests/standard-strut.visual-prototype-v3/2.0.1.json",
+      "componentRef": {
+        "componentId": "project.strut.standard-visual-prototype",
+        "revision": "1.0.0"
+      },
+      "status": "draft"
+    },
+    {
+      "assetId": "asset.strut.procedural-baseline.control",
+      "revision": "1.0.0",
+      "manifestUri": "manifests/standard-strut-procedural-baseline/1.0.0.json",
+      "componentRef": {
+        "componentId": "project.strut.standard-visual-prototype",
+        "revision": "1.0.0"
+      },
+      "status": "draft"
+    },
+    {
+      "assetId": "asset.strut.standard.procedural-baseline",
+      "revision": "1.0.0",
+      "manifestUri": "manifests/standard-procedural-strut/1.0.0.json",
+      "componentRef": {
+        "componentId": "project.strut.standard-visual-prototype",
+        "revision": "1.0.0"
+      },
+      "status": "draft"
+    },
+    {
+      "assetId": "asset.strut.standard.visual-prototype-v3",
+      "revision": "2.0.2",
+      "manifestUri": "manifests/standard-strut.visual-prototype-v3/2.0.2.json",
+      "componentRef": {
+        "componentId": "project.strut.standard-visual-prototype",
+        "revision": "1.0.0"
+      },
+      "status": "draft"
+    },
+    {
+      "assetId": "asset.ring.proximal.master-tab.5-8",
+      "revision": "1.0.0",
+      "manifestUri": "manifests/proximal.master-tab-5-8/1.0.0.json",
+      "componentRef": {
+        "componentId": "project.ring.five-eighths-provisional",
+        "revision": "1.0.0"
+      },
+      "status": "draft"
+    },
+    {
+      "assetId": "asset.ring.distal.standard-tabs.5-8",
+      "revision": "1.0.0",
+      "manifestUri": "manifests/distal.standard-tabs-5-8/1.0.0.json",
+      "componentRef": {
+        "componentId": "project.ring.five-eighths-provisional",
+        "revision": "1.0.0"
+      },
+      "status": "draft"
+    },
+    {
+      "assetId": "asset.ring.full.master-plus-two-standard",
+      "revision": "1.0.0",
+      "manifestUri": "manifests/ring-layout-master-plus-two-standard/1.0.0.json",
+      "componentRef": {
+        "componentId": "project.ring.full-measured",
+        "revision": "1.0.4"
+      },
+      "status": "draft"
+    },
+    {
+      "assetId": "asset.ring.full.three-standard",
+      "revision": "1.0.0",
+      "manifestUri": "manifests/ring-layout-three-standard/1.0.0.json",
+      "componentRef": {
+        "componentId": "project.ring.full-measured",
+        "revision": "1.0.4"
+      },
+      "status": "draft"
+    }
+  ]
+}

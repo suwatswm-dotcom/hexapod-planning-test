@@ -1,118 +1,148 @@
-<h2>Frame Configuration</h2>
+<section class="frameWorkspace" aria-label="Frame Configuration">
+  <header class="framePageHeader">
+    <div>
+      <h2>Frame Configuration</h2>
+      <p>Configure each ring independently, select each strut type and set its initial length.</p>
+    </div>
+  </header>
 
-<div class="mountingCard">
+  <div class="frameTopGrid">
+    <section class="frameConfigPanel" aria-labelledby="ringConfigTitle">
+      <h3 id="ringConfigTitle">Ring Configuration</h3>
+      <div class="frameRingColumns">
+        <section class="frameRingCard" aria-labelledby="proximalRingTitle">
+          <h4 id="proximalRingTitle">Proximal Ring</h4>
+          <label class="frameFieldLabel" for="proximal_ring_type">Ring Type</label>
+          <select id="proximal_ring_type" class="frameSelect">
+            <option value="FULL">Full</option>
+            <option value="FIVE_EIGHTHS">5/8 (provisional)</option>
+          </select>
+          <label class="frameFieldLabel" for="proximal_ring_diameter">Diameter</label>
+          <div class="frameDiameter"><input id="proximal_ring_diameter" type="number" readonly><span>mm</span></div>
+          <fieldset class="frameMountChoice">
+            <legend>Strut Mounting Location</legend>
+            <label><input type="radio" name="proximal_mount_location" value="TAB" checked> Tab</label>
+            <label><input type="radio" name="proximal_mount_location" value="RING"> Ring</label>
+          </fieldset>
+          <p class="frameFieldNote" id="proximal_mount_note">Tab mounting is the default.</p>
+        </section>
 
-<h3>Ring Configuration</h3>
+        <section class="frameRingCard" aria-labelledby="distalRingTitle">
+          <h4 id="distalRingTitle">Distal Ring</h4>
+          <label class="frameFieldLabel" for="distal_ring_type">Ring Type</label>
+          <select id="distal_ring_type" class="frameSelect">
+            <option value="FULL">Full</option>
+            <option value="FIVE_EIGHTHS">5/8 (provisional)</option>
+          </select>
+          <label class="frameFieldLabel" for="distal_ring_diameter">Diameter</label>
+          <div class="frameDiameter"><input id="distal_ring_diameter" type="number" readonly><span>mm</span></div>
+          <fieldset class="frameMountChoice">
+            <legend>Strut Mounting Location</legend>
+            <label><input type="radio" name="distal_mount_location" value="TAB" checked> Tab</label>
+            <label><input type="radio" name="distal_mount_location" value="RING"> Ring</label>
+          </fieldset>
+          <p class="frameFieldNote" id="distal_mount_note">Tab mounting is the default.</p>
+        </section>
+      </div>
+      <div class="frameSharedSettings">
+        <div class="frameSharedField">
+          <label class="frameFieldLabel" for="master_tab_ring_role">Master Tab Location / Active Reference</label>
+          <select id="master_tab_ring_role" class="frameSelect">
+            <option value="PROXIMAL">Proximal ring</option>
+            <option value="DISTAL">Distal ring</option>
+          </select>
+          <p class="frameFieldNote">This single selection also activates the matching PROXIMAL or DISTAL mounting and initial-strut parameter record.</p>
+        </div>
+      </div>
+      <p class="frameCatalogNote">180 mm is currently interpreted as inner-opening diameter (provisional). The 5/8 ring uses inherited Full-ring dimensions; its opening is between the two standard tabs behind the master tab. Exact opening boundaries remain unmeasured.</p>
+    </section>
 
-<div class="mountingRow">
-<div class="mountingLabel">Hardware</div>
-<input id="hardware" type="text">
-<div></div><div></div><div></div>
-<div class="mountingGuide"></div>
-</div>
+    <section class="framePreviewPanel" aria-labelledby="framePreviewTitle">
+      <div class="framePanelHeading">
+        <h3 id="framePreviewTitle">3D Frame Preview</h3>
+        <span class="framePreviewStatus">Day-0 FK pose when inputs are complete</span>
+      </div>
+      <div class="framePreviewViewport frameInspectionViewport">
+        <iframe id="frameInspectionViewer" title="Day-0 FK frame pose" allowfullscreen webkitallowfullscreen src="frame_inspection_viewer.html?build=R1304" loading="lazy" referrerpolicy="same-origin"></iframe>
+      </div>
+      <div class="framePreviewFooter frameInspectionFooter">
+        <span>Day-0 FK pose · measured initial lengths</span>
+        <button type="button" id="framePreviewFront">Front view</button>
+        <button type="button" id="framePreviewRefresh">Refresh</button>
+      </div>
+    </section>
+  </div>
 
-<div class="mountingRow">
-<div class="mountingLabel">Proximal Ring Diameter</div>
-<input id="proximal_ring_diameter" type="number">
-<div class="unit">mm</div><div></div><div></div>
-<div class="mountingGuide"></div>
-</div>
+  <section class="frameStrutPanel" aria-labelledby="strutConfigTitle">
+    <div class="framePanelHeading"><h3 id="strutConfigTitle">Strut Configuration</h3><span class="frameSectionHint">Standard struts · initial lengths</span></div>
+    <p class="frameFieldNote" id="frameDayZeroSourceNote" role="status" aria-live="polite">Normal Planning uses the active reference's editable Frame initial lengths as Day 0.</p>
+    <div class="frameStrutTable" role="table" aria-label="Six strut types and initial lengths">
+      <div class="frameStrutHeader" role="row"><span>Strut</span><span>Mechanical Type</span><span>Initial Length</span><span>Length Indicator · Min–Max</span></div>
+      <div class="frameStrutRow" data-strut-row="S1">
+        <strong>S1</strong>
+        <select id="strut_type_1" class="frameSelect frameStrutType" aria-label="S1 strut type"></select>
+        <div class="frameInitialLength"><input id="strut1" class="frameTextInput" type="number" step="1" aria-label="S1 initial length"><span>mm</span></div>
+        <div class="frameRangeIndicator" id="strut_range_1" role="img" aria-label="S1 initial length relative to selected strut range">
+          <div class="frameRangeTrack"><span class="frameRangeFill"></span><i class="frameRangeMarker"></i></div>
+          <div class="frameRangeLabels"><span class="frameRangeMin"></span><span class="frameRangeMax"></span></div>
+          <small class="frameRangeStatus"></small>
+        </div>
+      </div>
+      <div class="frameStrutRow" data-strut-row="S2">
+        <strong>S2</strong>
+        <select id="strut_type_2" class="frameSelect frameStrutType" aria-label="S2 strut type"></select>
+        <div class="frameInitialLength"><input id="strut2" class="frameTextInput" type="number" step="1" aria-label="S2 initial length"><span>mm</span></div>
+        <div class="frameRangeIndicator" id="strut_range_2" role="img" aria-label="S2 initial length relative to selected strut range">
+          <div class="frameRangeTrack"><span class="frameRangeFill"></span><i class="frameRangeMarker"></i></div>
+          <div class="frameRangeLabels"><span class="frameRangeMin"></span><span class="frameRangeMax"></span></div>
+          <small class="frameRangeStatus"></small>
+        </div>
+      </div>
+      <div class="frameStrutRow" data-strut-row="S3">
+        <strong>S3</strong>
+        <select id="strut_type_3" class="frameSelect frameStrutType" aria-label="S3 strut type"></select>
+        <div class="frameInitialLength"><input id="strut3" class="frameTextInput" type="number" step="1" aria-label="S3 initial length"><span>mm</span></div>
+        <div class="frameRangeIndicator" id="strut_range_3" role="img" aria-label="S3 initial length relative to selected strut range">
+          <div class="frameRangeTrack"><span class="frameRangeFill"></span><i class="frameRangeMarker"></i></div>
+          <div class="frameRangeLabels"><span class="frameRangeMin"></span><span class="frameRangeMax"></span></div>
+          <small class="frameRangeStatus"></small>
+        </div>
+      </div>
+      <div class="frameStrutRow" data-strut-row="S4">
+        <strong>S4</strong>
+        <select id="strut_type_4" class="frameSelect frameStrutType" aria-label="S4 strut type"></select>
+        <div class="frameInitialLength"><input id="strut4" class="frameTextInput" type="number" step="1" aria-label="S4 initial length"><span>mm</span></div>
+        <div class="frameRangeIndicator" id="strut_range_4" role="img" aria-label="S4 initial length relative to selected strut range">
+          <div class="frameRangeTrack"><span class="frameRangeFill"></span><i class="frameRangeMarker"></i></div>
+          <div class="frameRangeLabels"><span class="frameRangeMin"></span><span class="frameRangeMax"></span></div>
+          <small class="frameRangeStatus"></small>
+        </div>
+      </div>
+      <div class="frameStrutRow" data-strut-row="S5">
+        <strong>S5</strong>
+        <select id="strut_type_5" class="frameSelect frameStrutType" aria-label="S5 strut type"></select>
+        <div class="frameInitialLength"><input id="strut5" class="frameTextInput" type="number" step="1" aria-label="S5 initial length"><span>mm</span></div>
+        <div class="frameRangeIndicator" id="strut_range_5" role="img" aria-label="S5 initial length relative to selected strut range">
+          <div class="frameRangeTrack"><span class="frameRangeFill"></span><i class="frameRangeMarker"></i></div>
+          <div class="frameRangeLabels"><span class="frameRangeMin"></span><span class="frameRangeMax"></span></div>
+          <small class="frameRangeStatus"></small>
+        </div>
+      </div>
+      <div class="frameStrutRow" data-strut-row="S6">
+        <strong>S6</strong>
+        <select id="strut_type_6" class="frameSelect frameStrutType" aria-label="S6 strut type"></select>
+        <div class="frameInitialLength"><input id="strut6" class="frameTextInput" type="number" step="1" aria-label="S6 initial length"><span>mm</span></div>
+        <div class="frameRangeIndicator" id="strut_range_6" role="img" aria-label="S6 initial length relative to selected strut range">
+          <div class="frameRangeTrack"><span class="frameRangeFill"></span><i class="frameRangeMarker"></i></div>
+          <div class="frameRangeLabels"><span class="frameRangeMin"></span><span class="frameRangeMax"></span></div>
+          <small class="frameRangeStatus"></small>
+        </div>
+      </div>
+    </div>
+    <p class="frameCatalogNote">Mechanical Type controls both the physical catalog identity and working range, and selects the corresponding visual-library representation for this integration test: Short = Procedural Standard 1.0.0; Medium = Standard Strut V3 2.0.1. These are provisional visual assignments; the GLB does not redefine mechanical catalog specifications. Other mechanical types remain without a visual assignment until corresponding assets are registered. Standard strut product references and working ranges are transcribed from the supplied product-description reference. The length indicator shows the selected strut's catalog range; values outside that range are flagged.</p>
+  </section>
 
-<div class="mountingRow">
-<div class="mountingLabel">Distal Ring Diameter</div>
-<input id="distal_ring_diameter" type="number">
-<div class="unit">mm</div><div></div><div></div>
-<div class="mountingGuide"></div>
-</div>
-
-<div class="mountingRow">
-<div class="mountingLabel">Strut Size</div>
-<input id="strut_size" type="text">
-<div></div><div></div><div></div>
-<div class="mountingGuide"></div>
-</div>
-
-<div class="mountingRow">
-<div class="mountingLabel">Master Tab Position</div>
-<input id="master_tab_position" type="text">
-<div></div><div></div><div></div>
-<div class="mountingGuide"></div>
-</div>
-
-</div>
-
-
-<div class="mountingCard">
-
-<h3>Initial Strut Lengths</h3>
-
-<div class="mountingRow">
-<div class="mountingLabel">Strut 1</div>
-<input id="strut1" type="number">
-<div class="unit">mm</div><div></div><div></div>
-<div class="mountingGuide"></div>
-</div>
-
-<div class="mountingRow">
-<div class="mountingLabel">Strut 2</div>
-<input id="strut2" type="number">
-<div class="unit">mm</div><div></div><div></div>
-<div class="mountingGuide"></div>
-</div>
-
-<div class="mountingRow">
-<div class="mountingLabel">Strut 3</div>
-<input id="strut3" type="number">
-<div class="unit">mm</div><div></div><div></div>
-<div class="mountingGuide"></div>
-</div>
-
-<div class="mountingRow">
-<div class="mountingLabel">Strut 4</div>
-<input id="strut4" type="number">
-<div class="unit">mm</div><div></div><div></div>
-<div class="mountingGuide"></div>
-</div>
-
-<div class="mountingRow">
-<div class="mountingLabel">Strut 5</div>
-<input id="strut5" type="number">
-<div class="unit">mm</div><div></div><div></div>
-<div class="mountingGuide"></div>
-</div>
-
-<div class="mountingRow">
-<div class="mountingLabel">Strut 6</div>
-<input id="strut6" type="number">
-<div class="unit">mm</div><div></div><div></div>
-<div class="mountingGuide"></div>
-</div>
-
-</div>            
-
-<div id="buttons">
-
-    <button id="resetButton">
-
-        Reset Page
-
-    </button>
-
-    <button id="previousButton">
-
-        Previous
-
-    </button>
-
-    <button id="nextButton">
-
-        Next
-
-    </button>
-
-</div>
-
-<script src="./frame.js"></script>
-
-
-
+  <div class="framePageActions">
+    <div><button id="previousButton" type="button">Previous</button><button id="nextButton" type="button">Next</button></div>
+  </div>
+</section>

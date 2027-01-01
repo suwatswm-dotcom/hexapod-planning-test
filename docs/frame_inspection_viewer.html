@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Day-0 FK Frame Preview</title>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;font:12px Arial;background:#eef3f8}
+#v{width:100%;height:100%;display:block;touch-action:none}
+#status{position:absolute;left:8px;right:8px;bottom:6px;background:#ffffffed;border:1px solid #cbd5e1;border-radius:5px;color:#334155;font:10px/1.25 monospace;pointer-events:auto;max-height:42%;overflow:auto}#status summary{cursor:pointer;list-style:none;padding:6px 8px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#status summary::-webkit-details-marker{display:none}#status summary:before{content:'＋';display:inline-block;margin-right:6px;color:#64748b}#status[open] summary:before{content:'−'}#statusDetail{padding:5px 8px 7px;border-top:1px solid #e2e8f0;white-space:pre-wrap;color:#475569}
+#hint{position:absolute;right:44px;top:8px;background:#fffffff0;padding:5px 7px;border-radius:4px;color:#475569;font-size:10px;pointer-events:none}
+#expandViewer{position:absolute;right:8px;top:7px;z-index:20;width:29px;height:27px;border:1px solid #94a3b8;border-radius:5px;background:#ffffffed;color:#24364b;font:700 18px/1 Arial;cursor:pointer}
+:fullscreen{width:100vw;height:100vh;background:#eef3f8}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script></head>
+<body><canvas id="v"></canvas><div id="hint">Anterior front view · drag: rotate · right-drag: move · wheel/pinch: zoom</div><button id="expandViewer" type="button" title="Expand viewer to full browser page" aria-label="Expand viewer to full browser page">⛶</button><details id="status"><summary id="statusSummary">R1304 · Waiting for hardware configuration</summary><div id="statusDetail">Waiting for complete Day-0 inputs…</div></details>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+const canvas=document.getElementById('v'),statusDetail=document.getElementById('statusDetail'),statusSummary=document.getElementById('statusSummary'),expandButton=document.getElementById('expandViewer');
+function setStatus(message){statusDetail.textContent=message;const compact=String(message).replace(/^R1266\s*·\s*/,'').replace(/^R1272\s*·\s*/,'');statusSummary.textContent='R1304 · '+compact.slice(0,100);}
+function getAppWindow(){for(const candidate of [parent,top]){try{if(candidate&&candidate.HardwareGeometryProvider&&candidate.currentCase)return candidate;}catch(_){}}return parent;}
+function getMechanicsApi(w){return w.HexapodMechanics||w.__HexapodMechanicsExtendedAPI||(top&&top.HexapodMechanics)||(top&&top.__HexapodMechanicsExtendedAPI)||null;}
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setClearColor(0xeef3f8,1);
+const scene=new THREE.Scene();scene.add(new THREE.HemisphereLight(0xffffff,0x718096,2));const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(180,-220,260);scene.add(key);
+const camera=new THREE.PerspectiveCamera(38,1,1,4000);camera.position.set(360,-460,300);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.075;controls.enablePan=true;controls.enableZoom=true;controls.enableRotate=true;controls.target.set(0,0,0);controls.minDistance=180;controls.maxDistance=1800;
+// R1292 — use the same simulation→Three display basis as the main viewer.
+// Simulation [x,y,z] maps to Three [x,z,y]. This is the required handedness
+// conversion for an anterior view with patient +X on screen-right and +Z up.
+const displayRoot=new THREE.Group();
+displayRoot.matrixAutoUpdate=false;
+displayRoot.matrix.set(
+  1,0,0,0,
+  0,0,1,0,
+  0,1,0,0,
+  0,0,0,1
+);
+scene.add(displayRoot);
+const assembly=new THREE.Group();displayRoot.add(assembly);
+displayRoot.add(new THREE.AxesHelper(120));
+let refreshTimer=null, solving=false, hasFramed=false;
+const matRing=new THREE.MeshStandardMaterial({color:0x8ba7bd,metalness:.65,roughness:.34}),matTab=new THREE.MeshStandardMaterial({color:0x526f87,metalness:.55,roughness:.4}),matStrut=new THREE.MeshStandardMaterial({color:0x34495e,metalness:.65,roughness:.3}),matHole=new THREE.MeshBasicMaterial({color:0x263746}),matSelected=new THREE.MeshBasicMaterial({color:0xe28a24});
+function disposeGroup(g){while(g.children.length){const o=g.children[0];g.remove(o);o.traverse?.(x=>{x.geometry?.dispose();if(x.isSprite&&x.material?.map)x.material.map.dispose();if(x.isSprite&&x.material)x.material.dispose()})}}
+function lineBetween(a,b,r,mat){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),10),mat);m.position.copy(A).add(B).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());assembly.add(m)}
+function addRing(role,component,angle,transform){const poseGroup=new THREE.Group();if(transform){poseGroup.matrixAutoUpdate=false;poseGroup.matrix.copy(transform)}assembly.add(poseGroup);const ring=new THREE.Group();ring.rotation.z=THREE.MathUtils.degToRad(Number(angle)||0);poseGroup.add(ring);
+ const body=new THREE.Mesh(new THREE.TorusGeometry(100,4,12,128),matRing);ring.add(body);
+ // Current physical catalog: 9 mm measured hole diameter; 48 positions at 7.5°.
+ for(let i=0;i<48;i++){const a=THREE.MathUtils.degToRad(i*7.5),h=new THREE.Mesh(new THREE.TorusGeometry(4.5,.55,6,16),matHole);h.position.set(99*Math.cos(a),99*Math.sin(a),4.5);ring.add(h)}
+ for(const f of (component?.tabFeatures||[])){const p=f.positionMm||[0,0,0],m=new THREE.Mesh(new THREE.BoxGeometry(18,12,8),matTab);m.position.set(p[0],p[1],p[2]||0);ring.add(m)}
+ for(const f of (component?.ringMountFeatures||[])){const p=f.positionMm||[0,0,0],m=new THREE.Mesh(new THREE.TorusGeometry(4.5,.7,6,16),matHole);m.position.set(p[0],p[1],p[2]||4.5);ring.add(m)}
+}
+function transformPoint(T,p){return [T[0][0]*p[0]+T[0][1]*p[1]+T[0][2]*p[2]+T[0][3],T[1][0]*p[0]+T[1][1]*p[1]+T[1][2]*p[2]+T[1][3],T[2][0]*p[0]+T[2][1]*p[1]+T[2][2]*p[2]+T[2][3]]}
+function matrix4(T){return new THREE.Matrix4().set(T[0][0],T[0][1],T[0][2],T[0][3],T[1][0],T[1][1],T[1][2],T[1][3],T[2][0],T[2][1],T[2][2],T[2][3],0,0,0,1)}
+function showWaiting(message){disposeGroup(assembly);setStatus(message)}
+function fitCamera(){const box=new THREE.Box3().setFromObject(assembly),sphere=box.getBoundingSphere(new THREE.Sphere());controls.target.copy(sphere.center);const r=Math.max(sphere.radius,80),d=r/Math.sin(THREE.MathUtils.degToRad(camera.fov/2))*0.88;camera.up.set(0,1,0);camera.position.copy(sphere.center).add(new THREE.Vector3(d*.78,-d,d*.62));camera.near=Math.max(1,d/1000);camera.far=d*20;camera.updateProjectionMatrix();controls.update()}
+function fitFrontCamera(){const box=new THREE.Box3().setFromObject(assembly);if(box.isEmpty())return;const sphere=box.getBoundingSphere(new THREE.Sphere());controls.target.copy(sphere.center);const r=Math.max(sphere.radius,80),d=r/Math.sin(THREE.MathUtils.degToRad(camera.fov/2))*0.88;camera.up.set(0,1,0);camera.position.copy(sphere.center).add(new THREE.Vector3(0,0,d));camera.lookAt(sphere.center);camera.near=Math.max(1,d/1000);camera.far=d*20;camera.updateProjectionMatrix();controls.update();hasFramed=true}
+function drawAssembly(h,T,status,fitIfNeeded,showStruts=true){
+ disposeGroup(assembly);
+ const prox=h.components.proximal,dist=h.components.distal;
+ const aP=h.assembly.proximalComponentToAttachmentFrameAngleDeg||0;
+ const aD=h.assembly.distalComponentToAttachmentFrameAngleDeg||0;
+ addRing('PROXIMAL',prox,aP,null);addRing('DISTAL',dist,aD,matrix4(T));
+ const g=h.solverInterface;
+ for(let i=0;i<6;i++){
+  const P=g.ptsPAbs[i],D=transformPoint(T,g.ptsDLocal[i]);
+  if(!showStruts)continue;
+  lineBetween(P,D,3.2,matStrut);
+  const mid=P.map((v,j)=>(v+D[j])/2);
+  const c=document.createElement('canvas');c.width=96;c.height=48;
+  const x=c.getContext('2d');x.fillStyle='white';x.fillRect(0,0,96,48);
+  x.fillStyle='#172b3d';x.font='bold 28px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText('S'+(i+1),48,24);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));
+  sp.scale.set(16,8,1);sp.position.set(...mid);assembly.add(sp);
+ }
+ if(fitIfNeeded&&!hasFramed){fitFrontCamera();hasFramed=true;}
+ setStatus(status);
+}
+function runRefresh(){
+ if(solving)return;solving=true;
+ setStatus('Resolving selected Frame Hardware…');
+ try{
+  const w=getAppWindow(),c=w.currentCase;
+  if(!c||!c.frame)throw Error('Open or create a CASE first.');
+  const cfg=c.frame.hardwareConfiguration;
+  if(!cfg||!cfg.rings||!cfg.rings.proximal||!cfg.rings.distal)throw Error('Select both proximal and distal ring configurations.');
+  if(!w.HardwareGeometryProvider)throw Error('Hardware geometry provider is not loaded.');
+  const resolved=w.HardwareGeometryProvider.getResolvedHardware({anchorRadius:113.5,hardware:w.DEFAULT_SIMULATION_HARDWARE});
+  if(!resolved?.supported)throw Error(resolved?.error||resolved?.reason||'Selected ring/strut hardware is not resolvable.');
+  const h=resolved.resolvedHardware;
+
+  // Keep all six struts visible during development. Before FK convergence,
+  // connectors are provisional and use the best surgeon-view seed.
+  const fallbackT=[[1,0,0,0],[0,1,0,0],[0,0,1,-145],[0,0,0,1]];
+  if(Object.keys(h.struts||{}).length!==6)throw Error('Resolved hardware does not contain all six physical strut endpoint pairs.');
+  const mechanics=getMechanicsApi(w);
+  const seedCandidates=(mechanics&&typeof mechanics.buildSurgeonViewInitialPoses==='function')
+    ? mechanics.buildSurgeonViewInitialPoses(h.solverInterface,{initialPose:[0,0,-145,0,0,0],yawStepDeg:7.5,orientationMarginMm:0.5})
+    : [];
+  const inspectionT=(seedCandidates.length&&typeof mechanics.poseToTransform==='function')
+    ? mechanics.poseToTransform(seedCandidates[0].pose) : fallbackT;
+  const seedNote=seedCandidates.length
+    ? 'six-constraint CCW-first seed '+Number(seedCandidates[0].yawDeg).toFixed(1)+'° · t=['+seedCandidates[0].pose.slice(0,3).map(v=>Number(v).toFixed(1)).join(',')+'] mm · '
+    : 'no surgeon-view seed API available · ';
+  drawAssembly(h,inspectionT,'Hardware inspection · provisional S1–S6 connectors · '+seedNote+'not a length-validated Day-0 pose',true,true);
+
+  const lengths=w.getCaseInitialStrutLengths(c);
+  if(!Array.isArray(lengths)||lengths.length!==6||lengths.some(v=>!Number.isFinite(Number(v))||Number(v)<=0)){
+   setStatus('Hardware inspection · provisional S1–S6 connectors shown · enter six positive measured initial lengths to calculate the Day-0 FK pose.');
+   return;
+  }
+  if(!mechanics||typeof mechanics.solvePlatformPoseFromStrutLengthsWithSurgeonViewInitialization!=='function'){
+   const audit=w.__MECHANICS_API_AUDIT||(top&&top.__MECHANICS_API_AUDIT)||{};
+   setStatus('Hardware inspection · provisional S1–S6 connectors shown · FK initialization API unavailable. Runtime audit: '+JSON.stringify({mechanicsScriptState:audit.mechanicsScriptState||w.__MECHANICS_SCRIPT_STATE||'unknown',apiPresent:audit.apiPresent??!!mechanics,buildSeeds:typeof mechanics?.buildSurgeonViewInitialPoses,solveWithSurgeonViewInitialization:typeof mechanics?.solvePlatformPoseFromStrutLengthsWithSurgeonViewInitialization,plannerSolver:typeof mechanics?.solvePlatformPoseFromStrutLengths,topHasApi:!!(top&&top.HexapodMechanics)}));
+   return;
+  }
+  const fk=mechanics.solvePlatformPoseFromStrutLengthsWithSurgeonViewInitialization(lengths,{
+   anchorRadius:113.5,hardware:w.DEFAULT_SIMULATION_HARDWARE,resolvedHardware:h,
+   geometry:h.solverInterface,initialPose:[0,0,-145,0,0,0],maxIterations:160,
+   yawStepDeg:7.5,orientationMarginMm:0.5,maxSeeds:24,
+   tolerance:1e-8,lengthTolerance:1e-4
+  });
+  if(!fk?.success){
+   drawAssembly(h,fk?.transform||inspectionT,
+    'Hardware inspection · provisional S1–S6 connectors · Day-0 FK NOT solved: '+(fk?.reason||'unknown solver failure')+
+    ' · residual '+Number(fk?.residualRms??NaN).toExponential(3)+' mm · twist '+Number(fk?.initialYawDeg??NaN).toFixed(1)+'° CCW · seeds '+(fk?.seedAttempts||0)+'/'+(fk?.seedCount||0)+
+    ' · inward max '+Number(fk?.initialClearance?.maxInwardDepthMm??0).toFixed(1)+' mm ('+(fk?.initialClearance?.worstStrutId||'n/a')+')',
+    false,true);
+   return;
+  }
+  drawAssembly(h,fk.transform,
+   'Day-0 FK solved · 6/6 measured struts · residual '+Number(fk.residualRms||0).toExponential(2)+' mm · seed yaw '+Number(fk.initialYawDeg||0).toFixed(1)+'° · max inward '+Number(fk.initialClearance?.maxInwardDepthMm??0).toFixed(1)+' mm · S1–S6 surgeon-view directions passed',
+   false);
+ }catch(e){
+  if(assembly.children.length)setStatus('Hardware inspection view retained · '+(e.message||String(e)));
+  else showWaiting(e.message||String(e));
+ }finally{solving=false;}
+}
+function refresh(){clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{if(!solving)requestAnimationFrame(runRefresh);},220)}
+function updateExpandButton(){const expanded=!!(document.fullscreenElement||document.webkitFullscreenElement);expandButton.textContent=expanded?'×':'⛶';expandButton.title=expanded?'Exit full-page viewer':'Expand viewer to full browser page';expandButton.setAttribute('aria-label',expandButton.title)}
+if(expandButton){const supported=!!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen);if(!supported){expandButton.style.display='none'}else{expandButton.addEventListener('click',async()=>{try{if(document.fullscreenElement||document.webkitFullscreenElement){if(document.exitFullscreen)await document.exitFullscreen();else if(document.webkitExitFullscreen)document.webkitExitFullscreen()}else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else document.documentElement.webkitRequestFullscreen();requestAnimationFrame(resize)}catch(e){setStatus('Full-page viewer unavailable: '+(e.message||String(e)))}});document.addEventListener('fullscreenchange',()=>{updateExpandButton();requestAnimationFrame(resize)});document.addEventListener('webkitfullscreenchange',()=>{updateExpandButton();requestAnimationFrame(resize)})}}
+function resize(){const w=canvas.clientWidth||1,h=canvas.clientHeight||1;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}function render(){controls.update();renderer.render(scene,camera);requestAnimationFrame(render)}
+window.addEventListener('resize',resize);window.refreshFramePreview=refresh;window.resetFramePreview=()=>{fitFrontCamera()};
+window.setFrameFrontView=fitFrontCamera;window.addEventListener('load',()=>{resize();refresh()},{once:true});resize();render();refresh();
+</script></body></html>

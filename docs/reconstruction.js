@@ -42,7 +42,7 @@
 
 window.Reconstruction = window.Reconstruction || {
 };
-const RECONSTRUCTION_ENGINE_BUILD = "R845-OFFLINE-SPARSE-DIRECTION-CANDIDATE";
+const RECONSTRUCTION_ENGINE_BUILD = "R1172.9.102-DAY0-PHYSICAL-STRUT-LENGTH-CONSTRAINTS";
 const RECONSTRUCTION_ENGINE_VERSION = "R755-R636-MASTER-TAB-PORT-CANDIDATE";
 const RECONSTRUCTION_SCHEMA = "XrayCompleteReconstructionInput";
 const RECONSTRUCTION_SCHEMA_VERSION = "1.0";
@@ -575,27 +575,29 @@ function mergeSemanticClinical(ap,lat,set){
    engine.
 
    HARD RULE:
-       Only renderer-neutral 2-D X-ray observations may cross into the sparse
-       inverse solver.
+       Only sanitized renderer-neutral 2-D X-ray annotations cross as image
+       observations. A separately validated, six-value Day-0 physical strut
+       length sidecar may constrain the metric frame fit.
 
    Explicitly excluded from the sparse solver input:
        calibration[]
        anatomy[]
        model3D
-       truth / CASE
+       the raw CASE object or arbitrary CASE fields
        synthetic camera matrices
        frame poses
        precomputed 3-D geometry
        renderer objects
 
-   The raw caller object is NEVER forwarded to the sparse solver.  A new
-   sanitized observation object is constructed field-by-field.
+   The raw caller object is NEVER forwarded to the sparse solver. A new
+   sanitized observation object and an explicitly whitelisted mechanical
+   measurement sidecar are constructed field-by-field.
 
    R486 deliberately does NOT claim reconstruction success yet.  The next
    stage will consume ONLY this sanitized object.
    --------------------------------------------------------------------------- */
 
-const SPARSE_OBSERVATION_VERSION = "xray-sparse-observation-v1";
+const SPARSE_OBSERVATION_VERSION = "xray-sparse-observation-v2";
 
 function sparseNumberPair(value, label) {
     if(!Array.isArray(value) || value.length < 2 ||
@@ -747,10 +749,47 @@ function sanitizeSparseObservationSet(input) {
             source:"XrayObservation v2",
             contract:"renderer-neutral-semantic-v2",
             sanitizedBy:RECONSTRUCTION_ENGINE_VERSION
-        }
+        },
+        // The clinical UI may supply the immutable shared runtime contract.
+        // Synthetic/standalone tests omit it and retain their explicit fixture.
+        resolvedHardware: input.resolvedHardware || null,
+        // This is a separate, narrowly-scoped mechanical constraint channel.
+        // Never copy the CASE object or arbitrary caller fields into the solver.
+        physicalStrutLengthConstraints: sanitizeSparsePhysicalStrutLengthConstraints(input.physicalStrutLengthConstraints)
     };
 
     return sanitized;
+}
+
+const SPARSE_STRUT_LENGTH_CONSTRAINT_SCHEMA = "day0-physical-strut-lengths-v1";
+const SPARSE_STRUT_LENGTH_SIGMA_MM = 1.0;
+const SPARSE_STRUT_IDS = Object.freeze(["S1","S2","S3","S4","S5","S6"]);
+function sanitizeSparsePhysicalStrutLengthConstraints(source){
+    if(source==null) return null;
+    if(!source || typeof source!=="object" || source.schema!==SPARSE_STRUT_LENGTH_CONSTRAINT_SCHEMA){
+        throw new Error(`Expected ${SPARSE_STRUT_LENGTH_CONSTRAINT_SCHEMA} physical constraint payload.`);
+    }
+    if(source.unit!=="mm" || !Array.isArray(source.struts) || source.struts.length!==6){
+        throw new Error("Day-0 physical strut constraints must contain exactly six S1-S6 measurements in millimetres.");
+    }
+    if(source.uncertaintyMm!=null && Number(source.uncertaintyMm)!==SPARSE_STRUT_LENGTH_SIGMA_MM){
+        throw new Error("Day-0 physical strut measurement uncertainty is fixed at the agreed 1.0 mm for this solver revision.");
+    }
+    const struts=source.struts.map((entry,index)=>{
+        const expectedId=SPARSE_STRUT_IDS[index];
+        const measuredLengthMm=Number(entry?.measuredLengthMm);
+        if(entry?.strutId!==expectedId || !Number.isFinite(measuredLengthMm) || measuredLengthMm<=0){
+            throw new Error(`Invalid Day-0 physical strut measurement at ${expectedId}; measurements must be positive, finite and ordered S1-S6.`);
+        }
+        return {strutId:expectedId,measuredLengthMm};
+    });
+    return {
+        schema:SPARSE_STRUT_LENGTH_CONSTRAINT_SCHEMA,
+        source:"CASE.frame.hardwareConfiguration.struts",
+        unit:"mm",
+        uncertaintyMm:SPARSE_STRUT_LENGTH_SIGMA_MM,
+        struts
+    };
 }
 
 function sparseObservationInventory(set) {
@@ -790,7 +829,20 @@ function sparseHardwarePoint(tabDeg,sign,z){
     const a=(tabDeg+sign*SPARSE_HARDWARE.holeStepDeg)*Math.PI/180;
     return [SPARSE_HARDWARE.anchorRadiusMm*Math.cos(a),SPARSE_HARDWARE.anchorRadiusMm*Math.sin(a),z];
 }
-function sparseHardwareTopology(){
+function sparseHardwareTopology(resolvedHardware=null){
+    const solver=resolvedHardware?.solverInterface;
+    if(solver && Array.isArray(solver.strutIds) && Array.isArray(solver.ptsPAbs) && Array.isArray(solver.ptsDLocal)){
+        const topology={};
+        solver.strutIds.forEach((id,index)=>{
+            const P=solver.ptsPAbs[index],D=solver.ptsDLocal[index];
+            if(Array.isArray(P)&&P.length===3&&P.every(Number.isFinite)&&Array.isArray(D)&&D.length===3&&D.every(Number.isFinite)){
+                topology[id]={P:P.slice(),D:D.slice()};
+            }
+        });
+        if(Object.keys(topology).length===6) return topology;
+        throw new Error('ResolvedHardware contract has incomplete six-strut reconstruction endpoints.');
+    }
+    // Explicit legacy fixture for offline/synthetic reconstruction only.
     return {
         S1:{P:sparseHardwarePoint(90,+1,-17),D:sparseHardwarePoint(150,-1,17)},
         S2:{P:sparseHardwarePoint(90,-1,-17),D:sparseHardwarePoint(30,+1,17)},
@@ -800,6 +852,48 @@ function sparseHardwareTopology(){
         S6:{P:sparseHardwarePoint(210,-1,-17),D:sparseHardwarePoint(150,+1,17)}
     };
 }
+function sparseHardwareRuntimeSummary(resolvedHardware=null){
+    if(!resolvedHardware){
+        return {source:"offline-synthetic-fixture",contractVersion:null,resolverVersion:null,hardwareRef:null,configurationFingerprint:null,validation:null,struts:[]};
+    }
+    const solver=resolvedHardware.solverInterface||{};
+    const ids=Array.isArray(solver.strutIds)?solver.strutIds:[];
+    const proximal=Array.isArray(solver.ptsPAbs)?solver.ptsPAbs:[];
+    const distal=Array.isArray(solver.ptsDLocal)?solver.ptsDLocal:[];
+    const struts=ids.map((strutId,index)=>({
+        strutId,
+        proximalMm:Array.isArray(proximal[index])?proximal[index].slice(0,3):null,
+        distalMm:Array.isArray(distal[index])?distal[index].slice(0,3):null
+    }));
+    const validation=resolvedHardware.validation||{};
+    return {
+        source:"ResolvedHardware",
+        contractVersion:resolvedHardware.contractVersion||null,
+        resolverVersion:resolvedHardware.resolverVersion||null,
+        hardwareRef:resolvedHardware.hardwareRef||null,
+        configurationFingerprint:resolvedHardware.configurationFingerprint||null,
+        validation:{
+            valid:validation.valid===true,
+            errors:Array.isArray(validation.errors)?validation.errors.slice():[],
+            warnings:Array.isArray(validation.warnings)?validation.warnings.slice():[]
+        },
+        struts
+    };
+}
+
+/* Create a compact JSON/report view without mutating the live reconstruction
+   result. The complete ResolvedHardware object remains available to the runtime
+   and is intentionally omitted from the ordinary observation-set report. */
+function toDiagnosticReport(result){
+    if(!result || typeof result!=="object") return result;
+    const report=Object.assign({},result);
+    if(result.observationSet && typeof result.observationSet==="object"){
+        report.observationSet=Object.assign({},result.observationSet);
+        delete report.observationSet.resolvedHardware;
+    }
+    return report;
+}
+
 function sparseRotVecToMatrix(v){
     const a=norm(v);
     if(a<EPS)return identity(3);
@@ -846,7 +940,7 @@ function sparseStateToCameras(state,laterality="right"){
     };
 }
 function sparseObservationPoints(sparse){
-    const topology=sparseHardwareTopology(),out=[];
+    const topology=sparseHardwareTopology(sparse.resolvedHardware),out=[];
     for(const viewName of ['AP','LAT']){
         const anns=sparse.views[viewName]?.annotations || [];
         for(const a of anns){
@@ -860,7 +954,7 @@ function sparseObservationPoints(sparse){
     return out;
 }
 function sparseObservationDirections(sparse){
-    const topology=sparseHardwareTopology(),out=[];
+    const topology=sparseHardwareTopology(sparse.resolvedHardware),out=[];
     for(const viewName of ["AP","LAT"]){
         for(const a of (sparse.views[viewName]?.annotations||[])){
             const m=String(a?.code||"").match(/^(S[1-6])-DIR$/);
@@ -875,7 +969,32 @@ function sparseObservationDirections(sparse){
     }
     return out;
 }
-function sparseResidualVector(params,obs,directionObs=[],laterality="right"){
+function sparsePhysicalStrutLengthObservations(sparse){
+    const constraints=sparse?.physicalStrutLengthConstraints;
+    if(!constraints) return [];
+    const topology=sparseHardwareTopology(sparse.resolvedHardware);
+    return constraints.struts.map(entry=>{
+        const hardware=topology[entry.strutId];
+        if(!hardware) throw new Error(`ResolvedHardware is missing ${entry.strutId} physical endpoints.`);
+        return {
+            strutId:entry.strutId,
+            proximal:hardware.P.slice(),
+            distal:hardware.D.slice(),
+            measuredLengthMm:entry.measuredLengthMm,
+            uncertaintyMm:constraints.uncertaintyMm
+        };
+    });
+}
+function sparsePhysicalStrutLengthDiagnostics(params,lengthObs){
+    const state=sparseParameterToState(params),pose={R:sparseRotVecToMatrix(state.distal.rot),t:state.distal.t};
+    return lengthObs.map(o=>{
+        const reconstructedLengthMm=distance(o.proximal,sparsePosePoint(pose,o.distal));
+        const residualMm=reconstructedLengthMm-o.measuredLengthMm;
+        return {strutId:o.strutId,measuredLengthMm:o.measuredLengthMm,reconstructedLengthMm,residualMm,uncertaintyMm:o.uncertaintyMm,normalizedResidual:residualMm/o.uncertaintyMm};
+    });
+}
+
+function sparseResidualVector(params,obs,directionObs=[],laterality="right",lengthObs=[]){
     const state=sparseParameterToState(params),cams=sparseStateToCameras(state,laterality),res=[];
     const distalPose={R:sparseRotVecToMatrix(state.distal.rot),t:state.distal.t};
     for(const o of obs){
@@ -899,6 +1018,14 @@ function sparseResidualVector(params,obs,directionObs=[],laterality="right"){
         const lineOffset=(qb[0]-o.a[0])*o.direction[1]-(qb[1]-o.a[1])*o.direction[0];
         res.push(lineOffset);
     }
+    // Physical Day-0 lengths are metric observations, not image-line extents.
+    // Each residual is normalized by the agreed 1.0 mm measurement uncertainty.
+    for(const o of lengthObs){
+        const distalWorld=sparsePosePoint(distalPose,o.distal);
+        const reconstructedLengthMm=distance(o.proximal,distalWorld);
+        if(!Number.isFinite(reconstructedLengthMm)){res.push(1e6);continue;}
+        res.push((reconstructedLengthMm-o.measuredLengthMm)/o.uncertaintyMm);
+    }
     return res;
 }
 function sparseSolveLinear(A,b){
@@ -917,8 +1044,8 @@ function sparseSolveLinear(A,b){
 /* Diagonally scaled adaptive Levenberg-Marquardt. Parameter scales differ
    greatly (camera centres in mm, rotations in radians, offsets in pixels), so
    fixed absolute damping is not a reliable acceptance strategy. */
-function sparseGaussNewton(initial,obs,directionObs=[],{maxIterations=180,lambda=1e-3,tolerance=1e-8}={},laterality="right"){
-    let x=initial.slice(),r=sparseResidualVector(x,obs,directionObs,laterality),cost=dot(r,r)/2;
+function sparseGaussNewton(initial,obs,directionObs=[],{maxIterations=180,lambda=1e-3,tolerance=1e-8}={},laterality="right",lengthObs=[]){
+    let x=initial.slice(),r=sparseResidualVector(x,obs,directionObs,laterality,lengthObs),cost=dot(r,r)/2;
     if(!Number.isFinite(cost))return {ok:false,reason:"Non-finite initial residual",params:x,residuals:r,iterations:0};
     let accepted=0,iterations=0,converged=false;
     for(let iter=0;iter<maxIterations;iter++){
@@ -927,8 +1054,8 @@ function sparseGaussNewton(initial,obs,directionObs=[],{maxIterations=180,lambda
         for(let j=0;j<n;j++){
             const h=1e-5*Math.max(1,Math.abs(x[j]));
             const xp=x.slice(),xm=x.slice();xp[j]+=h;xm[j]-=h;
-            const rp=sparseResidualVector(xp,obs,directionObs,laterality);
-            const rm=sparseResidualVector(xm,obs,directionObs,laterality);
+            const rp=sparseResidualVector(xp,obs,directionObs,laterality,lengthObs);
+            const rm=sparseResidualVector(xm,obs,directionObs,laterality,lengthObs);
             for(let i=0;i<m;i++)J[i][j]=(rp[i]-rm[i])/(2*h);
         }
         const JT=transpose(J),H=matMul(JT,J),g=matVec(JT,r);
@@ -940,7 +1067,7 @@ function sparseGaussNewton(initial,obs,directionObs=[],{maxIterations=180,lambda
             try{dx=sparseSolveLinear(Hd,scale(g,-1));}
             catch(e){lambda=Math.min(lambda*10,1e15);continue;}
             if(!dx.every(Number.isFinite)){lambda=Math.min(lambda*10,1e15);continue;}
-            const xn=x.map((v,i)=>v+dx[i]),rn=sparseResidualVector(xn,obs,directionObs,laterality),cn=dot(rn,rn)/2;
+            const xn=x.map((v,i)=>v+dx[i]),rn=sparseResidualVector(xn,obs,directionObs,laterality,lengthObs),cn=dot(rn,rn)/2;
             if(Number.isFinite(cn)&&cn<cost){
                 const improvement=cost-cn;x=xn;r=rn;cost=cn;accepted++;acceptedStep=true;lambda=Math.max(lambda/3,1e-12);
                 const scaledStep=Math.sqrt(dx.reduce((s,v,i)=>s+(v/Math.max(1,Math.abs(x[i])))**2,0));
@@ -973,20 +1100,25 @@ function sparseInitialState(laterality="right"){
 const SPARSE_CV_MAX_RMS_PX = 3.0; // R841 provisional human-scale held-out RMS gate; diagnostic candidate only
 function sparseCrossValidate(sparse,laterality){
     const allObs=sparseObservationPoints(sparse);
+    const allLengthObs=sparsePhysicalStrutLengthObservations(sparse);
     const folds=[["S1","S2"],["S3","S4"],["S5","S6"]];
-    const errors=[],foldsOut=[];
+    const errors=[],lengthErrors=[],foldsOut=[];
     for(const heldStruts of folds){
         const held=new Set(heldStruts);
         const train={...sparse,views:{
             AP:{...sparse.views.AP,annotations:(sparse.views.AP?.annotations||[]).filter(a=>!held.has(String(a?.code||"").slice(0,2)))},
             LAT:{...sparse.views.LAT,annotations:(sparse.views.LAT?.annotations||[]).filter(a=>!held.has(String(a?.code||"").slice(0,2)))}
         }};
+        if(train.physicalStrutLengthConstraints){
+            train.physicalStrutLengthConstraints={...train.physicalStrutLengthConstraints,struts:train.physicalStrutLengthConstraints.struts.filter(o=>!held.has(o.strutId))};
+        }
         const trainObs=sparseObservationPoints(train),trainDirections=sparseObservationDirections(train);
         if(trainObs.length<12||!trainObs.some(o=>o.side==="P")||!trainObs.some(o=>o.side==="D")){
             foldsOut.push({heldStruts,ok:false,reason:"Insufficient training points"});
             continue;
         }
-        const fit=sparseGaussNewton(sparseInitialState(laterality),trainObs,trainDirections,{},laterality);
+        const trainLengthObs=sparsePhysicalStrutLengthObservations(train);
+        const fit=sparseGaussNewton(sparseInitialState(laterality),trainObs,trainDirections,{},laterality,trainLengthObs);
         if(!fit.ok){foldsOut.push({heldStruts,ok:false,reason:fit.reason||"Fold optimizer failed"});continue;}
         const state=sparseParameterToState(fit.params),cams=sparseStateToCameras(state,laterality);
         const distalPose={R:sparseRotVecToMatrix(state.distal.rot),t:state.distal.t};
@@ -997,28 +1129,36 @@ function sparseCrossValidate(sparse,laterality){
             const q=projectPoint(cams[o.view],world),e=Math.hypot(q[0]-o.xy[0],q[1]-o.xy[1]);
             if(Number.isFinite(e)){errors.push(e);foldErrors.push(e);}
         }
-        foldsOut.push({heldStruts,ok:foldErrors.length>0,heldOutPointCount:foldErrors.length,
+        const heldLengthDiagnostics=sparsePhysicalStrutLengthDiagnostics(fit.params,allLengthObs.filter(o=>held.has(o.strutId)));
+        for(const item of heldLengthDiagnostics) lengthErrors.push(item.residualMm);
+        const foldLengthRmsMm=heldLengthDiagnostics.length?Math.sqrt(heldLengthDiagnostics.reduce((sum,o)=>sum+o.residualMm*o.residualMm,0)/heldLengthDiagnostics.length):null;
+        foldsOut.push({heldStruts,ok:foldErrors.length>0&&(allLengthObs.length===0||heldLengthDiagnostics.length===heldStruts.length),heldOutPointCount:foldErrors.length,
             rmsPx:foldErrors.length?Math.sqrt(foldErrors.reduce((a,e)=>a+e*e,0)/foldErrors.length):null,
             maxPx:foldErrors.length?Math.max(...foldErrors):null,
+            heldOutPhysicalStrutLengths:heldLengthDiagnostics,heldOutLengthRmsMm:foldLengthRmsMm,
             focalLengthPx:state.focalPx});
     }
-    const ok=foldsOut.length===folds.length&&foldsOut.every(f=>f.ok)&&errors.length>0;
+    const ok=foldsOut.length===folds.length&&foldsOut.every(f=>f.ok)&&errors.length>0&&(allLengthObs.length===0||lengthErrors.length===allLengthObs.length);
     const rmsPx=ok?Math.sqrt(errors.reduce((a,e)=>a+e*e,0)/errors.length):null;
     return {ok,rmsPx,maxPx:ok?Math.max(...errors):null,heldOutPointCount:errors.length,foldCount:foldsOut.length,folds:foldsOut,
+        heldOutPhysicalStrutLengthCount:lengthErrors.length,
+        heldOutPhysicalStrutLengthRmsMm:lengthErrors.length?Math.sqrt(lengthErrors.reduce((sum,e)=>sum+e*e,0)/lengthErrors.length):null,
+        heldOutPhysicalStrutLengthMaxAbsMm:lengthErrors.length?Math.max(...lengthErrors.map(Math.abs)):null,
         focalLengthSpreadPx:ok?Math.max(...foldsOut.map(f=>f.focalLengthPx))-Math.min(...foldsOut.map(f=>f.focalLengthPx)):null,
         thresholdRmsPx:SPARSE_CV_MAX_RMS_PX};
 }
 
 function sparseDirectionCrossValidate(sparse,laterality){
-    const allObs=sparseObservationPoints(sparse),allDirections=sparseObservationDirections(sparse);
-    const folds=[],errors=[];
+    const allObs=sparseObservationPoints(sparse),allDirections=sparseObservationDirections(sparse),allLengthObs=sparsePhysicalStrutLengthObservations(sparse);
+    const folds=[],errors=[],lengthErrors=[];
     for(let i=1;i<=6;i++){
         const sid=`S${i}`;
         const train={...sparse,views:{}};
         for(const viewName of ["AP","LAT"]) train.views[viewName]={...sparse.views[viewName],annotations:(sparse.views[viewName]?.annotations||[]).filter(a=>!(a?.geometry==="line"&&String(a.code||"")===`${sid}-DIR`))};
-        const trainObs=sparseObservationPoints(train),trainDirs=sparseObservationDirections(train);
+        if(train.physicalStrutLengthConstraints){train.physicalStrutLengthConstraints={...train.physicalStrutLengthConstraints,struts:train.physicalStrutLengthConstraints.struts.filter(o=>o.strutId!==sid)};}
+        const trainObs=sparseObservationPoints(train),trainDirs=sparseObservationDirections(train),trainLengthObs=sparsePhysicalStrutLengthObservations(train);
         if(trainObs.length<6||new Set(trainDirs.map(o=>o.strutId)).size<5){folds.push({heldStrut:sid,ok:false,reason:"Insufficient direction training data"});continue;}
-        const fit=sparseGaussNewton(sparseInitialState(laterality),trainObs,trainDirs,{},laterality);
+        const fit=sparseGaussNewton(sparseInitialState(laterality),trainObs,trainDirs,{},laterality,trainLengthObs);
         if(!fit.ok){folds.push({heldStrut:sid,ok:false,reason:fit.reason||"Fold optimizer failed"});continue;}
         const state=sparseParameterToState(fit.params),cams=sparseStateToCameras(state,laterality),dp={R:sparseRotVecToMatrix(state.distal.rot),t:state.distal.t};
         const held=allDirections.filter(o=>o.strutId===sid),local=[];
@@ -1029,14 +1169,22 @@ function sparseDirectionCrossValidate(sparse,laterality){
             const offsetPx=Math.abs((qb[0]-o.a[0])*o.direction[1]-(qb[1]-o.a[1])*o.direction[0]);
             local.push(angularPx,offsetPx);
         }
-        errors.push(...local);folds.push({heldStrut:sid,ok:local.length===4,rmsPx:local.length?Math.sqrt(local.reduce((s,e)=>s+e*e,0)/local.length):null,maxPx:local.length?Math.max(...local):null,residualCount:local.length});
+        const heldLengthDiagnostics=sparsePhysicalStrutLengthDiagnostics(fit.params,allLengthObs.filter(o=>o.strutId===sid));
+        for(const item of heldLengthDiagnostics) lengthErrors.push(item.residualMm);
+        const lengthOk=allLengthObs.length===0||heldLengthDiagnostics.length===1;
+        errors.push(...local);folds.push({heldStrut:sid,ok:local.length===4&&lengthOk,rmsPx:local.length?Math.sqrt(local.reduce((s,e)=>s+e*e,0)/local.length):null,maxPx:local.length?Math.max(...local):null,residualCount:local.length,heldOutPhysicalStrutLengths:heldLengthDiagnostics});
     }
-    const ok=folds.length===6&&folds.every(f=>f.ok)&&errors.length>0;
-    return {ok,rmsPx:ok?Math.sqrt(errors.reduce((s,e)=>s+e*e,0)/errors.length):null,maxPx:ok?Math.max(...errors):null,heldOutResidualCount:errors.length,foldCount:folds.length,folds,thresholdRmsPx:SPARSE_CV_MAX_RMS_PX,metric:"held-out strut-axis orientation-equivalent-pixels plus line-offset pixels"};
+    const ok=folds.length===6&&folds.every(f=>f.ok)&&errors.length>0&&(allLengthObs.length===0||lengthErrors.length===allLengthObs.length);
+    return {ok,rmsPx:ok?Math.sqrt(errors.reduce((s,e)=>s+e*e,0)/errors.length):null,maxPx:ok?Math.max(...errors):null,heldOutResidualCount:errors.length,foldCount:folds.length,folds,
+        heldOutPhysicalStrutLengthCount:lengthErrors.length,
+        heldOutPhysicalStrutLengthRmsMm:lengthErrors.length?Math.sqrt(lengthErrors.reduce((sum,e)=>sum+e*e,0)/lengthErrors.length):null,
+        heldOutPhysicalStrutLengthMaxAbsMm:lengthErrors.length?Math.max(...lengthErrors.map(Math.abs)):null,
+        thresholdRmsPx:SPARSE_CV_MAX_RMS_PX,metric:"held-out strut-axis orientation-equivalent-pixels plus line-offset pixels; physical lengths held out separately"};
 }
 function solveSparseFrameCameras(sparse){
     const obs=sparseObservationPoints(sparse);
     const directionObs=sparseObservationDirections(sparse);
+    const lengthObs=sparsePhysicalStrutLengthObservations(sparse);
     const requiredCodes=obs.map(o=>o.code);
     const paired={P:new Set(),D:new Set()};
     for(const o of obs)paired[o.side].add(`${o.code.slice(0,2)}|${o.view}`);
@@ -1049,11 +1197,12 @@ function solveSparseFrameCameras(sparse){
     if(!completeHingePair&&pairedIds.D.size<3&&pairedIds.P.size<6)return {ok:false,stage:'imaging',reason:'Proximal-hinge + strut-axis mode is not robust enough with fewer than six paired proximal identities; mark S1–S6 proximal hinges in both views, or use at least three paired distal hinges with strut-axis lines.',observationCount:obs.length,directionObservationCount:directionObs.length,pairedPointIdentities:{P:[...pairedIds.P],D:[...pairedIds.D]},observedCodes:requiredCodes};
     if(!completeHingePair&&(directionIds.size<5||!["AP","LAT"].every(v=>directionObs.some(o=>o.view===v))))return {ok:false,stage:'imaging',reason:'Sparse hinge-plus-direction reconstruction needs direction lines for at least five distinct struts across both AP and LAT views.',observationCount:obs.length,directionObservationCount:directionObs.length,observedCodes:requiredCodes};
     const laterality=normalizeLaterality({laterality:sparse.views.AP?.laterality||sparse.views.LAT?.laterality})||"right";
-    const fit=sparseGaussNewton(sparseInitialState(laterality),obs,directionObs,{},laterality);
+    const fit=sparseGaussNewton(sparseInitialState(laterality),obs,directionObs,{},laterality,lengthObs);
     if(!fit.ok)return {...fit,stage:'imaging'};
     const state=sparseParameterToState(fit.params),cams=sparseStateToCameras(state,laterality);
     const pointResiduals=sparseResidualVector(fit.params,obs,[],laterality);
     const directionResiduals=sparseResidualVector(fit.params,[],directionObs,laterality);
+    const physicalStrutLengthDiagnostics=sparsePhysicalStrutLengthDiagnostics(fit.params,lengthObs);
     const rmsPx=Math.sqrt(dot(pointResiduals,pointResiduals)/Math.max(1,pointResiduals.length));
     const maxPx=Math.max(0,...pointResiduals.map(Math.abs));
     const sparseMode=!completeHingePair;
@@ -1077,11 +1226,15 @@ function solveSparseFrameCameras(sparse){
         qualityGateThresholdPx:SPARSE_CV_MAX_RMS_PX,
         qualityGateMarginPx:Number.isFinite(crossValidation.rmsPx)?SPARSE_CV_MAX_RMS_PX-crossValidation.rmsPx:null,
         qualityGateUtilizationPct:Number.isFinite(crossValidation.rmsPx)?100*crossValidation.rmsPx/SPARSE_CV_MAX_RMS_PX:null,
-        qualityGateRule:"PASS when all held-out folds are valid and combined held-out point-prediction RMS <= threshold; maximum residual is diagnostic, not the gate criterion",
+        qualityGateRule:"PASS when all held-out folds are valid and combined held-out point-prediction RMS <= threshold; held-out physical strut lengths are reported separately and are not yet an independent rejection threshold",
         qualityGateStatus:qualityAccepted?"PASS":"REJECTED",
         iterations:fit.iterations,acceptedSteps:fit.acceptedSteps,converged:fit.converged,lambdaFinal:fit.lambdaFinal,
         observationCount:obs.length,observedCodes:requiredCodes,
         directionObservationCount:directionObs.length,directionObservationCodes:directionObs.map(o=>`${o.view}|${o.code}`),
+        physicalStrutLengthConstraintCount:lengthObs.length,
+        physicalStrutLengthConstraints:physicalStrutLengthDiagnostics,
+        physicalStrutLengthResidualRmsMm:physicalStrutLengthDiagnostics.length?Math.sqrt(physicalStrutLengthDiagnostics.reduce((sum,o)=>sum+o.residualMm*o.residualMm,0)/physicalStrutLengthDiagnostics.length):null,
+        physicalStrutLengthResidualMaxAbsMm:physicalStrutLengthDiagnostics.length?Math.max(...physicalStrutLengthDiagnostics.map(o=>Math.abs(o.residualMm))):null,
         sparseReconstructionMode:sparseMode?`${supportedSide}-HINGE+STRUT-AXIS`:"HINGE+HINGE",
         directionLineOffsetUsed:true};
 }
@@ -1108,7 +1261,7 @@ function reconstructComplete(input) {
                     byViewCode.set(`${viewName}|${a.code}`,[Number(xy[0]),Number(xy[1])]);
                 }
             }
-            const topology = sparseHardwareTopology();
+            const topology = sparseHardwareTopology(sparse.resolvedHardware);
             const reconstructed = {P:[],D:[]};
             const missingViews = [];
             for(const code of ["S1-P","S2-P","S3-P","S4-P","S5-P","S6-P","S1-D","S2-D","S3-D","S4-D","S5-D","S6-D"]){
@@ -1297,7 +1450,7 @@ function reconstructComplete(input) {
                    the radial direction in ring-local coordinates; apply the
                    registered ring pose, then use the same clinical angle
                    calculation as the explicit-MASTER branch. */
-                const masterTopology=sparseHardwareTopology();
+                const masterTopology=sparseHardwareTopology(sparse.resolvedHardware);
                 const topA=masterTopology.S1?.P, topB=masterTopology.S2?.P;
                 if(Array.isArray(topA) && Array.isArray(topB) && ringPose?.R){
                     const localDirection=normalize([
@@ -1400,9 +1553,11 @@ function reconstructComplete(input) {
                 observationContract:"renderer-neutral-semantic-v2",
                 sparseInputVersion:SPARSE_OBSERVATION_VERSION,
                 observationInventory:inventory,
-                forbiddenInputPolicy:"raw XrayObservation object is never forwarded to the sparse solver",
+                forbiddenInputPolicy:"raw XrayObservation and raw CASE are never forwarded; only sanitized annotations and the explicit six-length mechanical sidecar are consumed",
                 hiddenCalibrationConsumed:false, hiddenAnatomyConsumed:false,
                 model3DConsumed:false, truthConsumed:false, caseConsumed:false,
+                physicalMeasurementSubsetConsumed:Boolean(sparse.physicalStrutLengthConstraints),
+                physicalMeasurementSource:sparse.physicalStrutLengthConstraints?.source||null,
                 syntheticCameraConsumed:false,
                 solverStatus:imaging.stage==="quality-gate" ? "held-out-quality-gate-rejected" : (imaging.ok ? (anatomy3D ? "imaging-frame-anatomy-and-clinical-solve" : (frame3D ? "imaging-and-rigid-frame-solve" : "imaging-recovered-frame-pending")) : "insufficient-observations"),
                 cameraRmsPx:Number.isFinite(imaging.rmsPx) ? imaging.rmsPx : null,
@@ -1415,9 +1570,12 @@ function reconstructComplete(input) {
                 qualityGateThresholdPx:Number.isFinite(imaging.qualityGateThresholdPx) ? imaging.qualityGateThresholdPx : SPARSE_CV_MAX_RMS_PX,
                 qualityGateMarginPx:Number.isFinite(imaging.qualityGateMarginPx) ? imaging.qualityGateMarginPx : (Number.isFinite(imaging.crossValidationRmsPx) ? SPARSE_CV_MAX_RMS_PX-imaging.crossValidationRmsPx : null),
                 qualityGateUtilizationPct:Number.isFinite(imaging.qualityGateUtilizationPct) ? imaging.qualityGateUtilizationPct : (Number.isFinite(imaging.crossValidationRmsPx) ? 100*imaging.crossValidationRmsPx/SPARSE_CV_MAX_RMS_PX : null),
-                qualityGateRule:imaging.qualityGateRule || "PASS when all held-out folds are valid and combined held-out point-prediction RMS <= threshold; maximum residual is diagnostic, not the gate criterion",
+                qualityGateRule:imaging.qualityGateRule || "PASS when all held-out folds are valid and combined held-out point-prediction RMS <= threshold; held-out physical strut lengths are reported separately and are not yet an independent rejection threshold",
                 crossValidationFoldCount:imaging.crossValidationFoldCount ?? 0,
                 crossValidationFolds:imaging.crossValidation?.folds ?? [],
+                crossValidationHeldOutPhysicalStrutLengthCount:imaging.crossValidation?.heldOutPhysicalStrutLengthCount ?? 0,
+                crossValidationHeldOutPhysicalStrutLengthRmsMm:imaging.crossValidation?.heldOutPhysicalStrutLengthRmsMm ?? null,
+                crossValidationHeldOutPhysicalStrutLengthMaxAbsMm:imaging.crossValidation?.heldOutPhysicalStrutLengthMaxAbsMm ?? null,
                 qualityGateStatus:imaging.qualityGateStatus || (imaging.ok ? "PASS" : "NOT-PASSED"),
                 qualityGateReason:imaging.reason || null,
                 observationCount:imaging.observationCount,
@@ -1425,6 +1583,12 @@ function reconstructComplete(input) {
                 directionObservationCount:imaging.directionObservationCount ?? 0,
                 directionObservationCodes:imaging.directionObservationCodes ?? [],
                 directionConstraintRmsPx:imaging.directionResidualRmsPx ?? null,
+                physicalStrutLengthConstraintCount:imaging.physicalStrutLengthConstraintCount ?? 0,
+                physicalStrutLengthConstraints:imaging.physicalStrutLengthConstraints ?? [],
+                physicalStrutLengthResidualRmsMm:imaging.physicalStrutLengthResidualRmsMm ?? null,
+                physicalStrutLengthResidualMaxAbsMm:imaging.physicalStrutLengthResidualMaxAbsMm ?? null,
+                physicalStrutLengthMeasurementUncertaintyMm:SPARSE_STRUT_LENGTH_SIGMA_MM,
+                physicalStrutLengthSource:imaging.physicalStrutLengthConstraintCount ? "CASE.frame.hardwareConfiguration.struts" : null,
                 estimatedPrincipalPointOffsets:imaging.estimatedPrincipalPointOffsets ?? null,
                 frameStatus,
                 proximalRegistrationRmsMm:frame3D?.proximalRegistrationRmsMm ?? null,
@@ -1441,6 +1605,9 @@ function reconstructComplete(input) {
                 anatomyPlaneIntersectionAnglesDeg:anatomy3D?{PFCL:anatomy3D.PFCL.line.planeNormalAngleDeg,DFCL:anatomy3D.DFCL.line.planeNormalAngleDeg}:null,
                 clinicalStatus,
                 clinicalMissing,
+                // H5.3.10.1: include compact hardware summary in the production
+                // sparse reconstruction result, not only the legacy result path.
+                hardwareRuntime:sparseHardwareRuntimeSummary(sparse.resolvedHardware),
                 geometryPass,
                 sparsePass,
                 acceptance: {
@@ -1904,6 +2071,7 @@ function reconstructComplete(input) {
             manualAxialRotationNotInferred:true,
             clinicalOutputValid,
             clinicalMissing,
+            hardwareRuntime:sparseHardwareRuntimeSummary(reconstructionInput.resolvedHardware||null),
             clinicalConversion:{
                 method:"geometric-projection",
                 laterality,
@@ -1941,6 +2109,8 @@ window.Reconstruction= {
     solveProjectiveCamera,
     solveSparseFrameCameras,
     sparseHardwareTopology,
+    sparseHardwareRuntimeSummary,
+    toDiagnosticReport,
     projectPoint,
     triangulatePoint,
     rigidRegistration,

@@ -5,17 +5,18 @@
  */
 (function () {
   "use strict";
-  if (window.DiagnosticWindowManager?.build === "R1146.11") return;
+  if (window.DiagnosticWindowManager?.build === "R1506") return;
 
-  const BUILD = "R1146.11";
+  const BUILD = "R1506";
   const PREFIX = "r1146DiagnosticWindow:";
   const windows = new Map();
-  let zIndex = 2147483100;
+  let zIndex = 2147482000;
   let developerMode = false;
   // One global pointer owner prevents overlapping windows from responding to
   // the same touch/mouse gesture. Only the window whose explicit grip received
   // pointerdown may resize until that pointer is released/cancelled.
   let activePointer = null;
+  let listenersActive = false;
 
   const safeRead = key => {
     try { return localStorage.getItem(key); } catch (_) { return null; }
@@ -99,7 +100,8 @@
   }
 
   function nextZ() {
-    zIndex = Math.min(2147483600, zIndex + 1);
+    // Detached diagnostic windows stay below the persistent global console.
+    zIndex = Math.min(2147483000, zIndex + 1);
     return zIndex;
   }
 
@@ -108,7 +110,16 @@
   }
 
   function focusGlobal(element) {
-    if (element) element.style.zIndex = String(nextZ());
+    if (!element) return;
+    // Reserve the two highest CSS integer layers for the persistent launcher
+    // and global panel. Detached windows and workspace overlays cannot cover it.
+    element.style.zIndex = element.id === "r1146DevPanel" ? "2147483647" : "2147483646";
+  }
+
+  function emitWindowState() {
+    window.dispatchEvent(new CustomEvent("diagnostic-window-state-changed", {
+      detail: { openWindows: windows.size, listenersActive, activePointer: !!activePointer }
+    }));
   }
 
   function close(record) {
@@ -116,6 +127,7 @@
     persist(record);
     record.node.remove();
     windows.delete(record.id);
+    emitWindowState();
   }
 
   function setMinimized(record, value) {
@@ -328,6 +340,7 @@
     windows.set(id, record);
     focus(record);
     render(record);
+    emitWindowState();
     return true;
   }
 
@@ -336,21 +349,7 @@
     windows.forEach(record => { if (!record.minimized) render(record); });
   }
 
-  function setEnabled(enabled) {
-    developerMode = !!enabled;
-    if (!developerMode) {
-      Array.from(windows.values()).forEach(close);
-    }
-  }
-
-  // A single document-level move/up pipeline services the one active pointer.
-  // This prevents a gesture from being independently interpreted by windows
-  // underneath the one that received pointerdown.
-  document.addEventListener("pointermove", pointerMoveOwned, { passive: false, capture: true });
-  document.addEventListener("pointerup", endOwnedPointer, true);
-  document.addEventListener("pointercancel", endOwnedPointer, true);
-  window.addEventListener("developer-mode-changed", event => setEnabled(!!event.detail?.enabled));
-  window.addEventListener("resize", () => {
+  function onWindowResize() {
     windows.forEach(record => {
       const rect = record.node.getBoundingClientRect();
       record.node.style.left = clamp(rect.left, Math.min(0, 120 - rect.width), Math.max(0, innerWidth - 120)) + "px";
@@ -359,7 +358,38 @@
       record.node.style.height = Math.min(rect.height, innerHeight - 16) + "px";
       persist(record);
     });
-  });
+  }
+
+  function setEnabled(enabled) {
+    developerMode = !!enabled;
+    if (developerMode && !listenersActive) {
+      document.addEventListener("pointermove", pointerMoveOwned, { passive: false, capture: true });
+      document.addEventListener("pointerup", endOwnedPointer, true);
+      document.addEventListener("pointercancel", endOwnedPointer, true);
+      window.addEventListener("resize", onWindowResize);
+      listenersActive = true;
+      return;
+    }
+    if (!developerMode) {
+      if (listenersActive) {
+        document.removeEventListener("pointermove", pointerMoveOwned, true);
+        document.removeEventListener("pointerup", endOwnedPointer, true);
+        document.removeEventListener("pointercancel", endOwnedPointer, true);
+        window.removeEventListener("resize", onWindowResize);
+        listenersActive = false;
+      }
+      if (activePointer) {
+        try { activePointer.record.node.releasePointerCapture?.(activePointer.pointerId); } catch (_) {}
+        activePointer = null;
+      }
+      windows.forEach(record => {
+        if (record.drag?.id != null) { try { record.head.releasePointerCapture?.(record.drag.id); } catch (_) {} }
+        record.drag = null; record.resize = null;
+      });
+      Array.from(windows.values()).forEach(close);
+    }
+    emitWindowState();
+  }
 
   window.DiagnosticWindowManager = {
     build: BUILD,
@@ -368,8 +398,9 @@
     close: id => close(windows.get(id)),
     refresh,
     setEnabled,
-    getOpenWindows: () => Array.from(windows.keys())
+    getOpenWindows: () => Array.from(windows.keys()),
+    getStatus: () => ({ listenersActive, openWindows: windows.size, activePointer: !!activePointer })
   };
-  developerMode = !!window.DiagnosticsManager?.isDeveloperModeEnabled?.();
+  developerMode = false;
   console.info("[R1146.11] Diagnostic Window Manager ready.");
 })();

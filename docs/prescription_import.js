@@ -1,6 +1,6 @@
-/* R1172.9.24 — Prescription Verification spreadsheet import.
- * Stores validated daily six-strut rows and import metadata in CASE.
- * Day 0 is always the first data row; no Day-number column is accepted.
+/* R1471 — Strict Prescription Verification spreadsheet import.
+ * Required columns: Day, S1, S2, S3, S4, S5, S6 (or Strut 1..6).
+ * Day 0 is mandatory; subsequent rows must be sequential Day 1, Day 2, ... .
  */
 (function(root){
     'use strict';
@@ -13,14 +13,21 @@
     function normalizeHeader(value){ return String(value == null ? '' : value).trim().toLowerCase().replace(/[^a-z0-9]/g, ''); }
     function isBlankRow(row){ return !Array.isArray(row) || row.every(value => value == null || String(value).trim() === ''); }
 
-    function parseNumericRow(row, rowNumber){
+    function parseDay(value, rowNumber, expectedDay){
+        if(value == null || String(value).trim() === '') fail('Worksheet row ' + rowNumber + ': Day is blank. The prescription must begin with Day 0.');
+        const number = typeof value === 'number' ? value : Number(String(value).trim());
+        if(!Number.isInteger(number) || number < 0) fail('Worksheet row ' + rowNumber + ': Day must be a non-negative whole number.');
+        if(number !== expectedDay) fail('Worksheet row ' + rowNumber + ': expected Day ' + expectedDay + ' but found Day ' + number + '. Day 0 is required and day numbers must be sequential without gaps or duplicates.');
+        return number;
+    }
+
+    function parseNumericStrutRow(row, rowNumber){
         const cells = Array.isArray(row) ? row.slice() : [];
-        while(cells.length && (cells[cells.length - 1] == null || String(cells[cells.length - 1]).trim() === '')) cells.pop();
-        if(cells.length !== 6) fail('Worksheet row ' + rowNumber + ' must contain exactly six cells (Strut 1 through Strut 6). Found ' + cells.length + '.');
-        return cells.map((value, index) => {
-            if(value == null || String(value).trim() === '') fail('Worksheet row ' + rowNumber + ', Strut ' + (index + 1) + ' is blank.');
+        if(cells.length !== 7) fail('Worksheet row ' + rowNumber + ' must contain exactly seven cells: Day, S1, S2, S3, S4, S5, S6. Found ' + cells.length + '.');
+        return cells.slice(1).map((value, index) => {
+            if(value == null || String(value).trim() === '') fail('Worksheet row ' + rowNumber + ', S' + (index + 1) + ' is blank.');
             const number = typeof value === 'number' ? value : Number(String(value).trim());
-            if(!Number.isFinite(number) || number <= 0) fail('Worksheet row ' + rowNumber + ', Strut ' + (index + 1) + ' must be a positive finite number.');
+            if(!Number.isFinite(number) || number <= 0) fail('Worksheet row ' + rowNumber + ', S' + (index + 1) + ' must be a positive finite number.');
             return number;
         });
     }
@@ -29,21 +36,31 @@
         if(!Array.isArray(inputRows)) fail('The selected worksheet could not be read as rows.');
         const rows = inputRows.filter(row => !isBlankRow(row));
         if(!rows.length) fail('The selected worksheet is empty.');
-        const first = Array.isArray(rows[0]) ? rows[0].slice() : [];
-        while(first.length && (first[first.length - 1] == null || String(first[first.length - 1]).trim() === '')) first.pop();
-        const expected = ['strut1','strut2','strut3','strut4','strut5','strut6'];
-        const aliases = ['s1','s2','s3','s4','s5','s6'];
-        const normalized = first.map(normalizeHeader);
-        const hasHeader = first.length === 6 && normalized.every((value, index) => value === expected[index] || value === aliases[index]);
-        if(!hasHeader && first.length !== 6) fail('The first worksheet must have six columns only: Strut 1, Strut 2, Strut 3, Strut 4, Strut 5, Strut 6. Do not add a Day column.');
-        if(!hasHeader && first.some(value => value == null || String(value).trim() === '' || !Number.isFinite(Number(value)))){
-            fail('Column headers must be Strut 1 through Strut 6, in order. The first data row must be Day 0.');
+        const header = Array.isArray(rows[0]) ? rows[0].slice() : [];
+        const normalized = header.map(normalizeHeader);
+        const acceptedStrutHeaders = [
+            ['strut1','s1'], ['strut2','s2'], ['strut3','s3'],
+            ['strut4','s4'], ['strut5','s5'], ['strut6','s6']
+        ];
+        const validHeader = header.length === 7 && normalized[0] === 'day' &&
+            acceptedStrutHeaders.every((aliases, index) => aliases.includes(normalized[index + 1]));
+        if(!validHeader){
+            fail('Invalid prescription format. The first row must contain exactly these seven column headers in this order: Day, S1, S2, S3, S4, S5, S6 (or Day, Strut 1, Strut 2, Strut 3, Strut 4, Strut 5, Strut 6). A Day column is mandatory.');
         }
-        const dataRows = hasHeader ? rows.slice(1) : rows;
-        if(!dataRows.length) fail('No daily prescription rows were found below the column headers.');
-        if(dataRows.length > 500) fail('The prescription contains ' + dataRows.length + ' rows. The current limit is 500 rows.');
-        const strutRows = dataRows.map((row, index) => parseNumericRow(row, hasHeader ? index + 2 : index + 1));
-        return { strutRows, headerPresent: hasHeader, rowCount: strutRows.length, daysNeeded: strutRows.length - 1 };
+        const dataRows = rows.slice(1);
+        if(!dataRows.length) fail('No prescription data rows were found below the required Day, S1-S6 headers.');
+        if(dataRows.length > 500) fail('The prescription contains ' + dataRows.length + ' rows. The current limit is 500 rows including Day 0.');
+        const dayNumbers = [];
+        const strutRows = [];
+        dataRows.forEach((row, index) => {
+            const rowNumber = index + 2;
+            if(!Array.isArray(row) || row.length !== 7) fail('Worksheet row ' + rowNumber + ' must contain exactly seven cells: Day, S1, S2, S3, S4, S5, S6.');
+            dayNumbers.push(parseDay(row[0], rowNumber, index));
+            strutRows.push(parseNumericStrutRow(row, rowNumber));
+        });
+        if(dayNumbers[0] !== 0) fail('The first prescription data row must be Day 0.');
+        return { strutRows, dayNumbers, headerPresent:true, rowCount:strutRows.length,
+            daysNeeded:strutRows.length - 1 };
     }
 
     function detectDelimiter(text){
@@ -120,12 +137,14 @@
         const caseData = await root.ensureCurrentCase();
         if(!caseData.treatment || typeof caseData.treatment !== 'object') caseData.treatment = {};
         caseData.treatment[CASE_KEY] = {
-            schema_version: 1,
+            schema_version: 2,
             source_file: String(file.name || 'Imported prescription'),
             imported_at: new Date().toISOString(),
             row_count: parsed.rowCount,
             days_needed: parsed.daysNeeded,
+            day_zero_included: true,
             day_zero_row_index: 0,
+            day_numbers: parsed.dayNumbers,
             strut_rows: parsed.strutRows
         };
         await root.syncCurrentCase();
@@ -148,45 +167,40 @@
 
     async function renderStatus(){
         const status = document.getElementById('verificationPrescriptionImportStatus');
-        const preview = document.getElementById('verificationPrescriptionPreview');
         const clearButton = document.getElementById('clearVerificationPrescriptionButton');
-        if(!status || !preview) return;
+        if(!status) return;
         const caseData = typeof root.ensureCurrentCase === 'function' ? await root.ensureCurrentCase() : null;
         const imported = caseData && caseData.treatment ? caseData.treatment[CASE_KEY] : null;
-        preview.textContent = '';
-        if(!imported || !Array.isArray(imported.strut_rows) || !imported.strut_rows.length){
-            const fallbackRows = root.HexapodPrescriptionVerification?.fixedStrutRows?.() || [];
-            status.textContent = 'Using built-in verification prescription: ' + fallbackRows.length + ' rows (Day 0 + ' + Math.max(0, fallbackRows.length - 1) + ' correction days).';
-            if(clearButton) clearButton.disabled = true;
+        const builtIn = !imported || !Array.isArray(imported.strut_rows) || !imported.strut_rows.length;
+        const rows = builtIn ? (root.HexapodPrescriptionVerification?.fixedStrutRows?.() || []) : imported.strut_rows;
+        status.title = '';
+        if(!builtIn && imported.day_zero_included === false){
+            status.textContent = 'Saved prescription needs re-import';
+            status.title = 'This saved prescription uses the retired Day-1-start format. Re-import it using the required Day, S1, S2, S3, S4, S5, S6 format beginning at Day 0.';
+            if(clearButton){ clearButton.disabled = false; clearButton.hidden = false; }
             return;
         }
-        const rows = imported.strut_rows;
-        status.textContent = 'Imported: ' + (imported.source_file || 'prescription file') + ' · ' + rows.length + ' rows · Day 0 + ' + (rows.length - 1) + ' correction days · ' + (imported.imported_at || '');
-        if(clearButton) clearButton.disabled = false;
-        const table = document.createElement('table');
-        table.style.cssText = 'border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;';
-        const head = document.createElement('tr');
-        ['Day','Strut 1','Strut 2','Strut 3','Strut 4','Strut 5','Strut 6'].forEach(label => {
-            const th = document.createElement('th'); th.textContent = label;
-            th.style.cssText = 'border-bottom:1px solid #aaa;padding:3px 5px;text-align:right;white-space:nowrap;'; head.appendChild(th);
-        });
-        table.appendChild(head);
-        rows.slice(0, 6).forEach((row, index) => {
-            const tr = document.createElement('tr');
-            [String(index), ...row.map(value => Number(value).toFixed(2))].forEach(value => {
-                const td = document.createElement('td'); td.textContent = value;
-                td.style.cssText = 'padding:3px 5px;text-align:right;border-bottom:1px solid #e5e5e5;'; tr.appendChild(td);
-            });
-            table.appendChild(tr);
-        });
-        preview.appendChild(table);
-        if(rows.length > 6){
-            const note = document.createElement('div'); note.textContent = 'Showing Day 0 through Day 5 (' + rows.length + ' total rows).'; note.style.marginTop = '4px'; preview.appendChild(note);
+        const dayCount = Math.max(0, rows.length - 1);
+        const dayNumbers = !builtIn && Array.isArray(imported.day_numbers) ? imported.day_numbers : rows.map((_, index) => index);
+        if(dayNumbers.length !== rows.length || dayNumbers.some((day, index) => Number(day) !== index)){
+            status.textContent = 'Saved prescription is inconsistent';
+            status.title = 'The saved prescription Day column is inconsistent with its strut rows. Re-import the file using the required Day, S1, S2, S3, S4, S5, S6 format.';
+            if(clearButton){ clearButton.disabled = false; clearButton.hidden = false; }
+            return;
+        }
+        if(builtIn){
+            status.textContent = 'Built-in · ' + rows.length + ' rows (Day 0–' + dayCount + ')';
+            status.title = rows.length + ' source rows, Day 0 through Day ' + dayCount + '. Day 0 supplies the six Frame initial lengths during Prescription Verification.';
+            if(clearButton){ clearButton.disabled = true; clearButton.hidden = true; }
+        }else{
+            status.textContent = 'Imported · ' + (imported.source_file || 'prescription') + ' · ' + rows.length + ' rows';
+            status.title = rows.length + ' source rows, Day 0 through Day ' + dayCount + '. The prescription supplies Day 0; Frame initial lengths are read-only during Prescription Verification. Imported at: ' + (imported.imported_at || 'unknown time');
+            if(clearButton){ clearButton.disabled = false; clearButton.hidden = false; }
         }
     }
 
     root.PrescriptionVerificationImport = {
-        version: 'R1172.9.24', importFile, clearImportedPrescription, renderStatus,
+        version: 'R1474', importFile, clearImportedPrescription, renderStatus,
         parseDelimitedText, normalizeWorksheetRows
     };
 })(window);

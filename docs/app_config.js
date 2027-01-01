@@ -9,6 +9,12 @@
     // Preserve the existing deliberate Standalone capability setting.
     standaloneModeEnabled: false
   });
+  // Deployment-owned Supabase public client configuration. The publishable key
+  // is intentionally browser-visible; never place a service-role key here.
+  const supabase = Object.freeze({
+    projectUrl: 'https://cxxunngnmthqimrqzlqo.supabase.co',
+    publishableKey: 'sb_publishable_vNaWeC9Zn49clVunVbb19Q_AeM_L-RE'
+  });
   const planner = Object.freeze({
     mode: 'STRICT_JS',
     completionTolerance: Object.freeze({
@@ -43,8 +49,9 @@
     verboseLogging: false
   });
   root.APP_CONFIG = Object.freeze({
-    version: 'R1172.9.10',
+    version: 'R1515.14',
     application,
+    supabase,
     planner,
     diagnostics
   });

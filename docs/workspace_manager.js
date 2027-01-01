@@ -24,7 +24,8 @@ window.WorkspaceManager = {
         mounting:{},
         phases:{},
         treatment:{},
-        reports:{}
+        reports:{},
+        account:{}
 
     },
 
@@ -37,7 +38,8 @@ window.WorkspaceManager = {
         mounting: "mounting_workspace.html",
         phases: "phases_workspace.html",
         treatment: "treatment_workspace.html",
-        reports: "reports_workspace.html"
+        reports: "reports_workspace.html",
+        account: "account_workspace.html"
     },
 
     getWorkspaceUrl(name) {
@@ -78,6 +80,38 @@ window.WorkspaceManager = {
                 container.id = "workspace_" + name;
                 container.style.display = "none";
                 container.innerHTML = html;
+                if (name === "xray") {
+                    const applyButton = container.querySelector("#xrayProductionApplyCaseButton");
+                    if (applyButton && applyButton.dataset.r1230ApplyBound !== "1") {
+                        applyButton.dataset.r1230ApplyBound = "1";
+                        applyButton.addEventListener("click", async (event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            const resultStatus = container.querySelector("#xrayProductionResultStatus");
+                            if (applyButton.disabled) {
+                                if (resultStatus) resultStatus.textContent = "CASE APPLY: BLOCKED — Determine has not produced an eligible result yet.";
+                                return;
+                            }
+                            if (resultStatus) resultStatus.textContent = "CASE APPLY: RUNNING — committing the reviewed reconstruction to the active CASE…";
+                            const apply = window.applyProductionReconstructionToCase;
+                            if (typeof apply !== "function") {
+                                const message = "Production Apply function is not loaded. Check the R1230 X-ray script and browser console.";
+                                if (resultStatus) resultStatus.textContent = "CASE APPLY: NOT APPLIED\n" + message;
+                                applyButton.title = message;
+                                console.error("[R1172.9.123.1]", message);
+                                return;
+                            }
+                            try {
+                                await apply();
+                            } catch (error) {
+                                const message = String(error?.message || error);
+                                if (resultStatus) resultStatus.textContent = "CASE APPLY: NOT APPLIED\n" + message;
+                                applyButton.title = message;
+                                console.error("[R1172.9.123.1] Direct Apply binding failed:", error);
+                            }
+                        });
+                    }
+                }
                 host.appendChild(container);
                 this.domCache[name] = container;
             }
@@ -232,10 +266,11 @@ window.WorkspaceManager = {
         
             try{
         
-                this.state[
-                    previousWorkspace
-                ] =
-                    await previousCallbacks.leave();
+                const leaveResult = await previousCallbacks.leave();
+                if(leaveResult === false){
+                    return false;
+                }
+                this.state[previousWorkspace] = leaveResult;
         
             }
             catch(error){
@@ -349,6 +384,8 @@ window.WorkspaceManager = {
         
         }
         
+        window.dispatchEvent(new CustomEvent("workspace-activated", { detail: { name: this.currentWorkspace } }));
+
         if (this.currentWorkspace === "patient") {
             // R880 — retain the cached Patient DOM, but refresh after activation and paint.
             // updateCurrentCaseInspector preserves scroll during ordinary workspace navigation.

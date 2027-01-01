@@ -147,13 +147,13 @@ async function initializeTreatmentWorkspace(){
             this.disabled = true;
             if(verificationImportStatus) verificationImportStatus.textContent = "Reading and validating " + file.name + "…";
             try{
-                const result = await window.PrescriptionVerificationImport.importFile(file);
+                await window.PrescriptionVerificationImport.importFile(file);
                 await window.PrescriptionVerificationImport.renderStatus();
-                if(verificationImportStatus){
-                    verificationImportStatus.textContent = "Imported " + result.rowCount + " rows: Day 0 + " + result.daysNeeded + " correction days. Select Prescription Verification and click Update Adjustment Plan to run FK verification.";
-                }
             }catch(error){
-                if(verificationImportStatus) verificationImportStatus.textContent = "Import failed: " + (error && error.message ? error.message : String(error));
+                if(verificationImportStatus){
+                    verificationImportStatus.textContent = "Import rejected · see details";
+                    verificationImportStatus.title = (error && error.message ? error.message : String(error)) + " The previously selected prescription, if any, remains unchanged.";
+                }
             }finally{
                 this.disabled = false;
                 this.value = "";
@@ -166,9 +166,11 @@ async function initializeTreatmentWorkspace(){
             try{
                 await window.PrescriptionVerificationImport.clearImportedPrescription();
                 await window.PrescriptionVerificationImport.renderStatus();
-                if(verificationImportStatus) verificationImportStatus.textContent = "Using the built-in verification prescription.";
             }catch(error){
-                if(verificationImportStatus) verificationImportStatus.textContent = "Could not clear imported prescription: " + (error && error.message ? error.message : String(error));
+                if(verificationImportStatus){
+                    verificationImportStatus.textContent = "Could not restore built-in prescription";
+                    verificationImportStatus.title = error && error.message ? error.message : String(error);
+                }
             }
         });
     }
@@ -313,6 +315,10 @@ document.getElementById(
 
                 return;
 
+            }
+            if(stage.status === "approved"){
+                alert((stage.name || "This phase") + " is already approved.");
+                return;
             }
 
             // ----------------------------------------------------
@@ -465,15 +471,18 @@ document.getElementById(
 
                 );
 
-            stage.status =
-
-                "approved";
-
-            stage.approvedAt =
-
-                new Date().toISOString();
+            const approvalTimestamp = new Date().toISOString();
+            if(!Array.isArray(stage.approvalHistory)) stage.approvalHistory = [];
+            stage.approvalHistory.push({
+                event: "approved",
+                approvedAt: approvalTimestamp
+            });
+            stage.status = "approved";
+            stage.approvedAt = approvalTimestamp;
+            delete stage.approvalWithdrawal;
 
             await syncCurrentCase();
+            if(typeof window.saveCommittedStageSnapshot === "function") window.saveCommittedStageSnapshot(stage);
             if (typeof window.CaseChangeCoordinator?.emit === "function") {
                 window.CaseChangeCoordinator.emit({
                     domain: "case", operation: "update", source: "treatment",
@@ -502,6 +511,123 @@ document.getElementById(
             populateTreatment();
 
         };
+
+    const removeApprovalButton = document.getElementById("removeApprovalButton");
+    if(removeApprovalButton){
+        removeApprovalButton.onclick = async function(){
+            await ensureCurrentCase();
+            const stage = currentStage();
+            if(!stage || stage.status !== "approved"){
+                alert("The selected phase is not currently approved.");
+                return;
+            }
+
+            const dayNControl = document.getElementById("activeDayNReplanCheckbox");
+            const replanMode = dayNControl && dayNControl.checked ? "dayN" : "day0";
+            const treatmentStarted = replanMode === "dayN";
+            const start = stage.startDate ? parseLocalDate(stage.startDate) : null;
+            const end = stage.endDate ? parseLocalDate(stage.endDate) : null;
+            const today = parseLocalDate(formatDateInputValue(new Date()));
+            if(treatmentStarted){
+                const hasPrescription = Array.isArray(stage.prescription?.strut_array) && stage.prescription.strut_array.length > 1;
+                const inWindow = !!(start && today && today >= start && (!end || today <= end));
+                if(!hasPrescription || !inWindow){
+                    alert(
+                        "Day-N preservation is unavailable because the current date is outside the existing prescription window or the saved prescription is incomplete. " +
+                        "Approval has not been withdrawn and no CASE data has changed. Leave the checkbox off for Day 0 or review the treatment record."
+                    );
+                    if(dayNControl) dayNControl.checked = false;
+                    return;
+                }
+            }
+            const confirmed = window.confirm(
+                "Withdraw approval for " + (stage.name || "this phase") + "?"
+            );
+            if(!confirmed) return;
+
+            const withdrawnAt = new Date().toISOString();
+            const previousApprovedAt = stage.approvedAt || null;
+            if(typeof window.appendPhaseApprovalHistory === "function"){
+                window.appendPhaseApprovalHistory(stage, {
+                    event: "approval-withdrawn",
+                    approvedAt: previousApprovedAt,
+                    withdrawnAt,
+                    replanMode,
+                    patientHadStarted: treatmentStarted
+                });
+            }else{
+                if(!Array.isArray(stage.approvalHistory)) stage.approvalHistory = [];
+                stage.approvalHistory.push({
+                    event: "approval-withdrawn",
+                    approvedAt: previousApprovedAt,
+                    withdrawnAt,
+                    replanMode,
+                    patientHadStarted: treatmentStarted
+                });
+            }
+
+            stage.status = "planned";
+            stage.approvedAt = null;
+            stage.approvalWithdrawal = {
+                withdrawnAt,
+                previousApprovedAt,
+                replanMode,
+                patientHadStarted: treatmentStarted
+            };
+
+            await syncCurrentCase();
+            if(typeof window.saveCommittedStageSnapshot === "function") window.saveCommittedStageSnapshot(stage);
+            if(typeof window.CaseChangeCoordinator?.emit === "function"){
+                window.CaseChangeCoordinator.emit({
+                    domain: "case", operation: "update", source: "treatment",
+                    reason: "phase-approval-withdrawal"
+                });
+            }
+            await populateTreatment();
+            if(typeof window.refreshThreePrototypeAfterPlanCommit === "function"){
+                window.refreshThreePrototypeAfterPlanCommit();
+            }
+            if(typeof window.updateCurrentCaseInspector === "function"){
+                window.updateCurrentCaseInspector();
+            }
+            const plannerStatus = document.getElementById("tp_planner_status");
+            if(plannerStatus){
+                plannerStatus.textContent = "Approval withdrawn. " +
+                    (treatmentStarted ? "Day-N progress preservation selected." : "Day-0 restart selected.") +
+                    " The revised plan requires approval again.";
+            }
+        };
+    }
+
+    const dayNControl = document.getElementById("activeDayNReplanCheckbox");
+    if(dayNControl && dayNControl.dataset.r1496Bound !== "1"){
+        dayNControl.dataset.r1496Bound = "1";
+        dayNControl.addEventListener("change", async function(){
+            await ensureCurrentCase();
+            const stage = currentStage();
+            if(!stage){ this.checked = false; return; }
+            const wantsDayN = this.checked;
+            if(wantsDayN){
+                const start = stage.startDate ? parseLocalDate(stage.startDate) : null;
+                const end = stage.endDate ? parseLocalDate(stage.endDate) : null;
+                const today = parseLocalDate(formatDateInputValue(new Date()));
+                const hasPrescription = Array.isArray(stage.prescription?.strut_array) && stage.prescription.strut_array.length > 1;
+                const inWindow = !!(start && today && today >= start && (!end || today <= end));
+                const hasWithdrawalAuthority = stage.status === "approved" || !!stage.approvalWithdrawal || !!stage.approvedAt;
+                if(!hasPrescription || !inWindow || !hasWithdrawalAuthority){
+                    this.checked = false;
+                    alert("Day-N progress preservation is unavailable. It requires a previously approved phase, a complete saved prescription, and a current treatment window. Leave this unchecked for Day-0 planning.");
+                    return;
+                }
+            }
+            if(stage.status !== "approved"){
+                if(!stage.approvalWithdrawal) stage.approvalWithdrawal = {};
+                stage.approvalWithdrawal.replanMode = wantsDayN ? "dayN" : "day0";
+                await syncCurrentCase();
+                if(typeof window.CaseChangeCoordinator?.emit === "function") window.CaseChangeCoordinator.emit({domain:"case",operation:"update",source:"treatment",reason:"phase-replan-mode-change"});
+            }
+        });
+    }
 }
 
 function showPlanningWorkspace(id){
@@ -618,6 +744,22 @@ if (window.WorkspaceManager) {
             
                     const stage =
                         currentStage();
+
+                    if(stage){
+                        const approved = stage.status === "approved";
+                        const approveButton = document.getElementById("approvePlanButton");
+                        const removeButton = document.getElementById("removeApprovalButton");
+                        const startDateControl = document.getElementById("tp_start_date");
+                        const updateButton = document.getElementById("updateAdjustmentPlanButton");
+                        const splitControl = document.getElementById("splitAdjustmentCheckbox");
+                        const dayNControl = document.getElementById("activeDayNReplanCheckbox");
+                        if(dayNControl){ dayNControl.checked = stage.approvalWithdrawal?.replanMode === "dayN"; dayNControl.disabled = !(approved || stage.approvalWithdrawal || stage.approvedAt); }
+                        if(approveButton){ approveButton.style.display = approved ? "none" : ""; approveButton.disabled = approved; }
+                        if(removeButton){ removeButton.style.display = approved ? "" : "none"; removeButton.disabled = !approved; }
+                        if(startDateControl) startDateControl.disabled = approved;
+                        if(updateButton){ updateButton.disabled = approved; updateButton.title = approved ? "Remove Approval before replanning." : ""; }
+                        if(splitControl) splitControl.disabled = approved;
+                    }
             
                     if(!stage){
             

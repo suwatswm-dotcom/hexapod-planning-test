@@ -4,8 +4,12 @@ function initializeMountingWorkspace(){
     initializeWorkflowButtons();
 
     // detect .onchange, .onblur and commit change
+    for(const [inputId,radioName] of [
+        ["mount_ap_offset","mount_ap_offset_dir"], ["mount_ap_tilt","mount_ap_tilt_dir"],
+        ["mount_lat_offset","mount_lat_offset_dir"], ["mount_lat_tilt","mount_lat_tilt_dir"],
+        ["mount_axial_offset","mount_axial_offset_dir"], ["mount_master_rotation","mount_master_rotation_dir"]
+    ]) r1489BindZeroDirectionInput(inputId,radioName);
     bindWorkspaceInputs(commitMounting, "workspace_mounting");
-
 
 }
 
@@ -24,7 +28,9 @@ if (window.WorkspaceManager) {
                 },
 
             leave:
-                async function(){}
+                async function(){
+                    return window.validateWorkspaceDirectionsBeforeLeave("mounting");
+                }
         }
     );
 

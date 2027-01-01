@@ -1,4 +1,4 @@
-/* R1145.2 — Central CASE change-event coordinator.
+/* R1257 — Central CASE change-event coordinator.
  *
  * This build establishes the event contract and visible diagnostics only.
  * It deliberately does NOT save to IndexedDB or Supabase and does NOT
@@ -19,7 +19,7 @@
     ]);
     const VALID_SOURCES = new Set([
         "patient", "deformity", "frame", "mounting", "treatment",
-        "phases", "reconstruction", "xray", "case-file", "recovery",
+        "phases", "reconstruction", "xray", "case-file", "recovery", "laterality",
         "system", "unknown"
     ]);
 
@@ -110,6 +110,14 @@
                 caseId: eventCaseId == null ? null : String(eventCaseId),
                 view: domain === "xray" ? (input.view === "LAT" ? "LAT" : input.view === "AP" ? "AP" : null) : null,
                 reason: String(input.reason || ""),
+                // R1486: preserve the planner transaction's explicit phase scope.
+                // The previous coordinator rebuilt a fixed event shape and
+                // silently dropped this field before WorkflowFreshness received it.
+                ...(Array.isArray(input.completedPhaseIds)
+                    ? { completedPhaseIds: input.completedPhaseIds
+                        .filter(id => id !== null && id !== undefined && String(id).trim() !== "")
+                        .map(id => String(id)) }
+                    : {}),
                 timestamp: Number.isFinite(input.timestamp) ? input.timestamp : Date.now()
             });
 

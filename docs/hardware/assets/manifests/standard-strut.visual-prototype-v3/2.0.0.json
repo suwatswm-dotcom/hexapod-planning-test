@@ -1,0 +1,108 @@
+{
+  "schemaVersion": "1.0.0",
+  "assetId": "asset.strut.standard.visual-prototype-v3",
+  "revision": "2.0.0",
+  "displayName": "Standard strut visual prototype V3",
+  "componentRef": {
+    "componentId": "project.strut.standard-visual-prototype",
+    "revision": "1.0.0"
+  },
+  "status": "draft",
+  "roles": {
+    "default": {
+      "uri": "models/struts/standard-v3/2.0.0/strut.glb",
+      "format": "glb",
+      "sha256": "6d2f3fafef56157244af18824d080c3895b02c8193196ad5d0fcc475b8479600"
+    }
+  },
+  "coordinateFrame": {
+    "frameId": "standard-strut-v3-asset-local-v2",
+    "handedness": "right",
+    "lengthUnit": "m",
+    "upAxis": "Y",
+    "forwardAxis": "Z",
+    "longitudinalAxis": "-Y",
+    "sourceLongitudinalAxis": "+Z",
+    "bakedAssetRotation": "End-for-end 180-degree flip about source local X through Z=79.8 mm hinge-centre midpoint; source +Z longitudinal direction reverses in mesh coordinates so proximal/distal end hardware swaps."
+  },
+  "assetToComponent": {
+    "targetFrameId": "project-standard-strut-visual-frame-v1",
+    "matrixLayout": "column-major",
+    "matrix": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "scene": {
+    "rootNodeName": "Scene",
+    "movingParts": []
+  },
+  "anchors": [
+    {
+      "anchorId": "proximal-hinge-centre",
+      "position": [
+        0,
+        -0.0044,
+        0
+      ],
+      "frameId": "standard-strut-v3-asset-local-v2"
+    },
+    {
+      "anchorId": "distal-hinge-centre",
+      "position": [
+        0,
+        -0.1552,
+        0
+      ],
+      "frameId": "standard-strut-v3-asset-local-v2"
+    }
+  ],
+  "provenance": {
+    "sourceType": "project-created-visual-prototype",
+    "description": "Visual prototype only. Revision 2.0.0 derives from 1.0.1 by applying a complete end-for-end 180-degree rotation about source-local X through the midpoint of hinge centres Z=4.4 and Z=155.2 mm. Vertex transform (x,y,z)->(x,-y,159.6-z). This moves the original distal adjustment/locking hardware to the proximal end and swaps the two end fittings. Browser visual confirmation remains pending; mechanical interchangeability is not established.",
+    "sourceReference": "Standard Strut Visual Prototype V3 revision 1.0.0; H5.5.18 +90 degree X reference transform"
+  },
+  "validation": {
+    "status": "not-validated",
+    "validatorVersion": "H5.5.28-end-for-end-coordinate-transform",
+    "checks": [
+      "Source revision 1.0.1 GLB geometry transformed at vertex level",
+      "Applied 180-degree rotation about source-local X through Z=79.8 mm",
+      "Vertex transform: (x,y,z)->(x,-y,159.6-z)",
+      "Original proximal and distal hinge-centre positions exchange ends",
+      "Hinge-centre separation remains 150.8 mm",
+      "All 126 mesh objects and scene nodes retained",
+      "Browser visual confirmation and proximal/distal fitting interchangeability pending"
+    ]
+  },
+  "assetRevision": "2.0.0",
+  "coordinateContract": {
+    "longitudinalAxis": "local +Y proximal-to-distal",
+    "proximalAnchorMm": [
+      0,
+      0,
+      0
+    ],
+    "distalAnchorMm": [
+      0,
+      150.8,
+      0
+    ],
+    "runtimeOrientationCorrectionRequired": false,
+    "orientationBakedIntoGlb": true
+  }
+}

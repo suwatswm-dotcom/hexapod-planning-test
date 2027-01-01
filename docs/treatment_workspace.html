@@ -38,7 +38,7 @@
 
             </div>
 
-            <div id="plannerModeNotice" style="margin-top:10px;padding:9px 10px;border:1px solid #3b82a0;border-left:4px solid #3b82a0;border-radius:4px;background:#eef8fc;color:#17445a;font-size:12px;line-height:1.45;">
+            <div id="plannerModeNotice" data-developer-diagnostic="true" style="margin-top:10px;padding:9px 10px;border:1px solid #3b82a0;border-left:4px solid #3b82a0;border-radius:4px;background:#eef8fc;color:#17445a;font-size:12px;line-height:1.45;">
                 <strong id="plannerModeNoticeTitle">R1172.9.5 · STRICT BROWSER PLANNER</strong><br>
                 <span id="plannerModeNoticeText">Normal Planning uses the completion-driven browser JavaScript planner. Actual daily movement is checked against the configured mechanical limits; target completion is evaluated separately. Planner output still requires appropriate clinical review and approval.</span>
             </div>
@@ -46,16 +46,18 @@
         </div>
 
         <div class="section" id="verificationPrescriptionImportSection">
-            <h3>Verification Prescription (Excel)</h3>
-            <p style="font-size:12px;line-height:1.45;margin:4px 0 8px;">
-                Import an .xlsx, .xls or .csv file. Use the first worksheet with exactly six columns (headers Strut 1 through Strut 6, or no header). The first numeric data row is Day 0; each following row is the next day. Do not add a Day column.
-            </p>
+            <h3 style="display:flex;align-items:center;gap:7px;">
+                Verification Prescription
+                <button type="button" class="verificationInfoTip" aria-label="Prescription file format instructions" data-tooltip="Import an .xlsx, .xls or .csv file with exactly seven columns in this order: Day, S1, S2, S3, S4, S5, S6. You may use Strut 1 through Strut 6 instead of S1 through S6. The first data row must be Day 0, followed by sequential Day 1, Day 2, and so on. Files without Day 0 or with a different format are rejected.">i</button>
+            </h3>
             <input id="verificationPrescriptionFile" type="file" accept=".xlsx,.xls,.csv" style="width:100%;font-size:12px;">
-            <div id="verificationPrescriptionImportStatus" role="status" aria-live="polite" style="font-size:12px;line-height:1.45;margin-top:7px;">Using the built-in verification prescription until a file is imported.</div>
+            <div style="display:flex;align-items:center;gap:7px;margin-top:7px;">
+                <div id="verificationPrescriptionImportStatus" class="verificationImportStatus" role="status" aria-live="polite" style="font-size:12px;line-height:1.35;flex:0 1 auto;max-width:calc(100% - 25px);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Built-in prescription · loading…</div>
+                <button type="button" class="verificationInfoTip" aria-label="Prescription status details" data-tooltip="The selected prescription supplies the Day 0 S1–S6 values. These values are synchronized to the Frame initial-length fields, which are read-only during Prescription Verification. The full daily schedule is available in the Strut Adjustment Plan tab.">i</button>
+            </div>
             <div style="display:flex;gap:8px;align-items:center;margin-top:7px;">
                 <button id="clearVerificationPrescriptionButton" type="button" class="moduleButton" style="font-size:12px;padding:5px 8px;">Use built-in prescription</button>
             </div>
-            <div id="verificationPrescriptionPreview" style="font-size:11px;overflow-x:auto;margin-top:8px;"></div>
         </div>
         
         <div class="section">
@@ -98,12 +100,18 @@
     
             </h3>
     
-            <div class="plannerInputRow">
+            <div class="plannerInputRow" style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap;">
     
                 <input
                     id="tp_start_date"
                     type="date"
-                    class="parameterValue">
+                    class="parameterValue"
+                    style="width:145px;max-width:48%;">
+
+                <label for="activeDayNReplanCheckbox" style="display:flex;align-items:center;gap:5px;flex:1;min-width:0;white-space:nowrap;font-size:12px;line-height:1.2;">
+                    <input id="activeDayNReplanCheckbox" type="checkbox" style="flex:0 0 18px;width:18px;height:18px;margin:0;">
+                    Day-N Active Replan
+                </label>
     
             </div>
     
@@ -194,6 +202,16 @@
                 class="moduleButton">
     
                 Approve Plan
+    
+            </button>
+
+            <button
+                id="removeApprovalButton"
+                class="moduleButton"
+                type="button"
+                style="display:none;">
+    
+                Remove Approval
     
             </button>
             

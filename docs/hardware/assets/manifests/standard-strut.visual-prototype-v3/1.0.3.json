@@ -1,0 +1,93 @@
+{
+  "schemaVersion": "1.0.0",
+  "assetId": "asset.strut.standard.visual-prototype-v3",
+  "revision": "1.0.3",
+  "displayName": "Standard strut visual prototype V3",
+  "componentRef": {
+    "componentId": "project.strut.standard-visual-prototype",
+    "revision": "1.0.0"
+  },
+  "status": "draft",
+  "roles": {
+    "default": {
+      "uri": "models/struts/standard-v3/1.0.3/strut.glb",
+      "format": "glb",
+      "sha256": "bc0d79be2b0802405a61595fa7aaaa8495b673be3ebbb5f20d0d6cf6f73bcbf3"
+    }
+  },
+  "coordinateFrame": {
+    "frameId": "standard-strut-v3-asset-local-v2",
+    "handedness": "right",
+    "lengthUnit": "m",
+    "upAxis": "Y",
+    "forwardAxis": "Z",
+    "longitudinalAxis": "-Y",
+    "sourceLongitudinalAxis": "+Z",
+    "bakedAssetRotation": "+90 degrees about source local X (maps source +Z longitudinal axis to asset -Y), plus 180 degrees about source local Z (longitudinal roll; flips transverse hardware side)"
+  },
+  "assetToComponent": {
+    "targetFrameId": "project-standard-strut-visual-frame-v1",
+    "matrixLayout": "column-major",
+    "matrix": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "scene": {
+    "rootNodeName": "Scene",
+    "movingParts": []
+  },
+  "anchors": [
+    {
+      "anchorId": "proximal-hinge-centre",
+      "position": [
+        0,
+        -0.0044,
+        0
+      ],
+      "frameId": "standard-strut-v3-asset-local-v2"
+    },
+    {
+      "anchorId": "distal-hinge-centre",
+      "position": [
+        0,
+        -0.1552,
+        0
+      ],
+      "frameId": "standard-strut-v3-asset-local-v2"
+    }
+  ],
+  "provenance": {
+    "sourceType": "project-created-visual-prototype",
+    "description": "Visual prototype only; not a dimensionally validated medical-device model. Revision 1.0.3 is derived from source revision 1.0.1 by a true 180-degree rotation of every mesh POSITION about the source longitudinal +Z axis: (x,y,z)->(-x,-y,z). This preserves longitudinal coordinates and both hinge-centre locations while reversing transverse hardware orientation. The original revision 1.0.1 and failed revision 1.0.2 remain unchanged.",
+    "sourceReference": "Standard Strut Visual Prototype V3 revision 1.0.0; H5.5.18 +90 degree X reference transform"
+  },
+  "validation": {
+    "status": "not-validated",
+    "validatorVersion": "H5.5.27-geometry-coordinate-audit",
+    "checks": [
+      "Source revision 1.0.1 GLB loaded and all 126 mesh POSITION accessors transformed",
+      "Applied 180-degree rotation about source local +Z to every mesh vertex: (x,y,z)->(-x,-y,z)",
+      "Source longitudinal +Z direction and every Z coordinate preserved",
+      "Transverse X and Y coordinates reversed for complete assembly",
+      "Proximal hinge centre remains at Z=4.4 mm",
+      "Distal hinge centre remains at Z=155.2 mm",
+      "Longitudinal hinge-centre separation remains 150.8 mm",
+      "Browser visual confirmation of upward-facing locking hardware pending"
+    ]
+  }
+}

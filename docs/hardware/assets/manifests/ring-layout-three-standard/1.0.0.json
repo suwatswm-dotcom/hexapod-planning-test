@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "1.0.0",
+  "assetId": "asset.ring.full.three-standard",
+  "revision": "1.0.0",
+  "displayName": "Full ring \u2014 three standard tabs (role-neutral layout asset)",
+  "componentRef": {
+    "componentId": "project.ring.full-measured",
+    "revision": "1.0.4"
+  },
+  "status": "draft",
+  "roles": {
+    "default": {
+      "uri": "models/rings/distal-standard/1.0.0/ring.glb",
+      "format": "glb",
+      "sha256": "79fa632b04fb56eca0688eb15f695f17372ffee982735383394f7646afc9598d"
+    }
+  },
+  "coordinateFrame": {
+    "frameId": "RING_LOCAL_V1",
+    "handedness": "right",
+    "lengthUnit": "m",
+    "upAxis": "Y",
+    "forwardAxis": "Z"
+  },
+  "assetToComponent": {
+    "targetFrameId": "project-ring-component-frame-v1",
+    "matrixLayout": "column-major",
+    "matrix": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "scene": {
+    "rootNodeName": "Scene",
+    "movingParts": []
+  },
+  "provenance": {
+    "sourceType": "project-created",
+    "description": "Project-created visual layout asset for THREE_STANDARD. The GLB bytes are reused from the previously reviewed project procedural ring export. This registration is role-neutral and references active ring component 1.0.4. It is a provisional visual asset, not manufacturer CAD or a physical catalog revision.",
+    "sourceReference": "H5.5.8 / H5.5.9 project procedural ring exporter; R1377 Stage 7 resolver-to-GLB feature audit"
+  },
+  "validation": {
+    "status": "passed",
+    "validatorVersion": "R1377-STAGE7-ROLE-RECIPROCITY",
+    "checkedAt": "2026-12-10T13:30:00Z",
+    "checks": [
+      "GLB SHA-256 verified against the immutable project asset bytes",
+      "48 ring-mount aperture centres compared one-to-one with ring component 1.0.4 resolver features",
+      "Tab aperture centres compared one-to-one with the selected ring component 1.0.4 layout features",
+      "Resolver-to-GLB mid-plane feature-centre residual maximum approximately 0.000325 mm",
+      "Visual mesh aperture fit approximately 8.97868 mm; the 9.0 mm measured hardware catalog remains authoritative",
+      "Project-created provisional visual geometry only; not manufacturer CAD or independent physical metrology",
+      "Expected physical tab layout: THREE_STANDARD"
+    ]
+  }
+}

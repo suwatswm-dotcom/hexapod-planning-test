@@ -286,7 +286,9 @@ button{
         30px
         120px
         120px
-        1fr;
+        minmax(70px, 1fr)
+        54px
+        88px;
     align-items:center;
     column-gap:8px;
     row-gap:4px;
@@ -341,6 +343,50 @@ button{
     font-style:italic;
     font-size:13px;
 }
+
+.parameterSource{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-width:42px;
+    padding:3px 7px;
+    border-radius:5px;
+    font-size:11px;
+    font-weight:700;
+    letter-spacing:.02em;
+    line-height:1.2;
+}
+.parameterSource.is-3d{background:#e5f1fb;color:#175b8c;border:1px solid #b8d7ee;}
+.parameterSource.is-manual{background:#f2f3f5;color:#525b66;border:1px solid #d7dbe0;}
+.parameterReset{
+    border:1px solid #cbd5e1;
+    border-radius:5px;
+    background:#fff;
+    color:#334155;
+    padding:4px 6px;
+    font-size:11px;
+    white-space:nowrap;
+    cursor:pointer;
+}
+.parameterReset:disabled{opacity:.42;cursor:default;}
+.parameterReset:not(:disabled):hover{background:#f1f5f9;}
+
+@media(max-width:900px){
+  .mountingRow{
+    grid-template-columns:minmax(125px,1.35fr) 64px 26px minmax(76px,1fr) minmax(76px,1fr) minmax(52px,.8fr) 44px 78px;
+    column-gap:5px;
+  }
+  .mountingRow label:has(input[type="radio"]){padding-left:4px;padding-right:4px;font-size:12px;}
+  .mountingGuide{font-size:11px;}
+}
+@media(max-width:600px){
+  .mountingRow{
+    grid-template-columns:minmax(110px,1fr) 62px 25px 82px 82px 44px 76px;
+    column-gap:4px;
+  }
+  .mountingGuide{display:none;}
+}
+
 /* ============================================================
    PLANNING DESK
 ============================================================ */
@@ -592,6 +638,54 @@ button{
     white-space:nowrap;
     align-self:center;
 }
+
+.adjustmentPlanToolbarActions{
+    display:flex;
+    align-items:center;
+    justify-content:flex-end;
+    gap:16px;
+    flex:1 1 auto;
+}
+.adjustmentEmphasisToggle{
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+    color:#344054;
+    font-size:13px;
+    font-weight:700;
+    white-space:nowrap;
+    cursor:pointer;
+    margin-left:auto;
+}
+.adjustmentEmphasisToggle input{
+    width:16px;
+    height:16px;
+    margin:0;
+    accent-color:#245b8f;
+}
+.plannerBodyTable td.strutValue.is-future-extreme{
+    font-weight:700;
+}
+.plannerBodyTable td.strutValue.below-minimum{
+    color:#0757A6;
+    background:transparent;
+    box-shadow:none;
+}
+.plannerBodyTable td.strutValue.above-maximum{
+    color:#C62828;
+    background:transparent;
+    box-shadow:none;
+}
+#adjustmentPlanContainer.adjustmentEmphasisDisabled .plannerBodyTable td.strutValue{
+    font-weight:400;
+    color:inherit;
+    background:transparent;
+    box-shadow:none;
+}
+@media(max-width:700px){
+    .adjustmentPlanToolbarActions{flex-wrap:wrap;gap:8px;}
+    .adjustmentPlanToolbar{align-items:flex-start;}
+}
 /*=========================================================
     Planner Overlay
 =========================================================*/
@@ -840,3 +934,189 @@ Autosave
 
 
 
+
+/* H5.3.1 — MAXFRAME-inspired Frame Configuration layout */
+.frameWorkspace{width:100%;box-sizing:border-box;color:#243244}
+.framePageHeader{margin:0 0 14px;display:flex;justify-content:space-between;align-items:flex-start}
+.framePageHeader h2{margin:0 0 5px;font-size:22px;color:#1f3d59}
+.framePageHeader p{margin:0;color:#64748b;font-size:13px}
+.frameTopGrid{display:grid;grid-template-columns:minmax(0,0.96fr) minmax(0,1.04fr);gap:14px;align-items:stretch}
+.frameConfigPanel,.framePreviewPanel,.frameStrutPanel{background:#fff;border:1px solid #d5dde7;border-radius:9px;padding:14px;min-width:0;box-sizing:border-box}
+.frameConfigPanel h3,.framePreviewPanel h3,.frameStrutPanel h3{margin:0 0 12px;font-size:16px;color:#1f4564}
+.frameRingColumns{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.frameRingCard{padding:10px;border:1px solid #e0e6ed;border-radius:7px;background:#fbfcfe;min-width:0}
+.frameRingCard h4{margin:0 0 10px;font-size:15px;color:#334155}
+.frameFieldLabel{display:block;font-size:13px;font-weight:650;color:#475569;margin:9px 0 5px}
+.frameSelect,.frameTextInput{width:100%;min-width:0;box-sizing:border-box;min-height:35px;padding:6px 9px;border:1px solid #cbd5e1;border-radius:5px;background:#fff;color:#1f2937;font:inherit}
+.frameDiameter{display:flex;align-items:center;gap:7px}.frameDiameter input{width:110px;min-height:34px;box-sizing:border-box;text-align:right;padding:5px 8px;border:1px solid #d7dee7;border-radius:5px;background:#f1f5f9;color:#334155}.frameDiameter span,.frameLength span{font-size:13px;color:#64748b}
+.frameMountChoice{display:flex;gap:14px;align-items:center;flex-wrap:wrap;border:0;padding:0;margin:13px 0 0;min-width:0}
+.frameMountChoice legend{font-size:13px;font-weight:650;color:#475569;margin-bottom:5px}
+.frameMountChoice label{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border:1px solid #d7dee7;border-radius:5px;background:#fff;font-size:13px;cursor:pointer}
+.frameMountChoice input{accent-color:#245f83}.frameMountChoice label:has(input:checked){background:#e8f1f8;border-color:#8db4d0;color:#173f5b;font-weight:650}.frameMountChoice label.is-disabled{opacity:.42;cursor:not-allowed}
+.frameFieldNote{min-height:28px;margin:7px 0 0;font-size:11px;color:#64748b;line-height:1.35}
+.frameSharedSettings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid #e2e8f0}
+.frameCatalogNote{font-size:11px;line-height:1.45;color:#64748b;margin:12px 0 0}
+.framePanelHeading{display:flex;justify-content:space-between;align-items:center;gap:8px}.framePanelHeading h3{margin-bottom:10px}.framePreviewStatus,.frameSectionHint{font-size:11px;color:#64748b}
+.framePreviewViewport{height:340px;min-height:260px;position:relative;overflow:hidden;border:1px solid #dbe3ed;border-radius:6px;background:linear-gradient(145deg,#f8fafc,#e8eef6)}
+.framePreviewAxes{position:absolute;left:16px;top:14px;width:70px;height:65px;font-size:11px;font-weight:700}.framePreviewAxes:before,.framePreviewAxes:after{content:"";position:absolute;left:20px;top:26px;width:42px;height:2px;background:#dc5555;transform:rotate(-18deg);transform-origin:left}.framePreviewAxes:after{background:#398b55;transform:rotate(-70deg);width:48px}.framePreviewAxes span{position:absolute}.framePreviewAxes .axisX{right:0;top:14px;color:#dc5555}.framePreviewAxes .axisY{left:4px;top:0;color:#398b55}.framePreviewAxes .axisZ{left:15px;bottom:0;color:#3476c5}
+.framePreviewPlaceholder{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:8px;padding:25px;box-sizing:border-box;color:#64748b}.framePreviewPlaceholder strong{font-size:15px;color:#334155}.framePreviewPlaceholder span{font-size:12px;max-width:300px}.framePreviewPlaceholder small{font-size:10px;max-width:330px;line-height:1.4}
+.framePreviewGlyph{width:120px;height:90px;position:relative;margin-bottom:8px}.framePreviewGlyph span{position:absolute;left:13px;right:13px;height:23px;border:5px solid #72a9d0;border-radius:50%;transform:rotate(-13deg)}.framePreviewGlyph span:first-child{top:6px}.framePreviewGlyph span:nth-child(2){bottom:6px;border-color:#3978ba}.framePreviewGlyph i{position:absolute;top:29px;height:42px;width:3px;background:#7893ad;transform-origin:top}.framePreviewGlyph i:nth-of-type(1){left:22px;transform:rotate(10deg)}.framePreviewGlyph i:nth-of-type(2){left:40px;transform:rotate(-8deg)}.framePreviewGlyph i:nth-of-type(3){left:58px;transform:rotate(8deg)}.framePreviewGlyph i:nth-of-type(4){left:76px;transform:rotate(-8deg)}.framePreviewGlyph i:nth-of-type(5){left:94px;transform:rotate(8deg)}.framePreviewGlyph i:nth-of-type(6){left:108px;transform:rotate(-10deg)}
+.framePreviewFooter{display:flex;gap:18px;padding-top:10px;font-size:11px;color:#64748b}
+.frameStrutPanel{margin-top:14px}
+.frameStrutTable{display:grid;gap:0;min-width:0}
+.frameStrutHeader,.frameStrutRow{display:grid;grid-template-columns:48px minmax(130px,.85fr) minmax(190px,1.15fr) minmax(105px,.65fr) minmax(180px,1.3fr);gap:10px;align-items:center}
+.frameStrutHeader{padding:5px 0 8px;border-bottom:1px solid #e2e8f0;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase}
+.frameStrutRow{padding:8px 0;border-bottom:1px solid #edf1f5}
+.frameStrutRow>strong{font-size:13px;color:#475569}
+.frameInitialLength{display:flex;align-items:center;gap:7px;min-width:0}
+.frameInitialLength .frameTextInput{max-width:105px;text-align:right}
+.frameInitialLength span{font-size:12px;color:#64748b}
+.frameRangeIndicator{min-width:0}
+.frameRangeTrack{height:8px;background:#e8edf3;border-radius:6px;position:relative;margin:5px 3px 4px;overflow:visible}
+.frameRangeFill{display:block;height:100%;width:0;background:#5b9ac3;border-radius:6px}
+.frameRangeMarker{position:absolute;top:-4px;left:0;width:3px;height:16px;background:#1f4564;border-radius:2px;transform:translateX(-1px)}
+.frameRangeLabels{display:flex;justify-content:space-between;font-size:10px;color:#64748b}
+.frameRangeStatus{display:block;font-size:10px;color:#34734b;margin-top:2px}
+.frameRangeIndicator.is-out-of-range .frameRangeStatus{color:#b45309;font-weight:700}
+.frameRangeIndicator.is-out-of-range .frameRangeFill{background:#d97706}
+.frameStrutType,.frameStrutVisualAsset{font-size:12px;min-width:0}
+
+.framePageActions{display:flex;justify-content:space-between;gap:10px;margin:14px 0 4px}.framePageActions>div{display:flex;gap:8px}.framePageActions button{padding:8px 14px;border:1px solid #cbd5e1;border-radius:5px;background:#f8fafc;color:#334155;cursor:pointer}
+@media(max-width:900px){
+  /* Keep the Treatment-style side-by-side workspace on iPad portrait. */
+  .frameTopGrid{grid-template-columns:minmax(0,.96fr) minmax(0,1.04fr);gap:8px}
+  .frameConfigPanel,.framePreviewPanel{padding:10px}
+  .frameRingColumns{gap:6px}
+  .frameRingCard{padding:7px}
+  .frameRingCard h4{font-size:13px}
+  .frameFieldLabel,.frameMountChoice legend{font-size:11px}
+  .frameSelect,.frameTextInput{font-size:12px;padding:5px 6px}
+  .frameMountChoice{gap:5px}
+  .frameMountChoice label{font-size:11px;padding:4px 6px}
+  .framePreviewViewport{height:clamp(250px,38vw,340px);min-height:230px}
+  .frameStrutHeader,.frameStrutRow{grid-template-columns:42px minmax(120px,.85fr) minmax(175px,1.1fr) minmax(95px,.65fr) minmax(160px,1.3fr);gap:8px}
+}
+@media(max-width:600px){
+  .frameTopGrid{grid-template-columns:1fr}
+  .frameRingColumns{grid-template-columns:1fr 1fr}
+  .frameSharedSettings{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .framePreviewViewport{height:280px}
+  .frameStrutTable{overflow-x:auto}
+  .frameStrutHeader,.frameStrutRow{min-width:820px}
+  .framePageActions{flex-direction:column}
+  .framePageActions>div{justify-content:flex-end}
+}
+@media(max-width:390px){.frameRingColumns{grid-template-columns:1fr}.frameSharedSettings{grid-template-columns:1fr}}
+
+/* R1267 — give the Day-0 frame inspection viewport substantially more room. */
+.framePreviewViewport.frameInspectionViewport{height:620px;min-height:520px}
+.frameInspectionFooter{min-height:30px;padding-top:5px;gap:8px;align-items:center;flex-wrap:wrap}
+.frameInspectionFooter button{min-height:28px;height:28px;padding:3px 10px;font-size:11px;line-height:1.1}
+@media(max-width:900px){.framePreviewViewport.frameInspectionViewport{height:560px;min-height:500px}}
+@media(max-width:600px){.framePreviewViewport.frameInspectionViewport{height:460px;min-height:420px}.frameInspectionFooter{gap:6px}}
+
+
+/* R1268 — compact Frame panel with a full-size embedded viewer. */
+.framePreviewViewport.frameInspectionViewport {
+  height: 340px !important;
+  min-height: 260px !important;
+  position: relative;
+  overflow: hidden;
+}
+.framePreviewViewport.frameInspectionViewport > #frameInspectionViewer {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+.frameInspectionFooter {
+  min-height: 26px;
+  padding-top: 5px;
+  gap: 7px;
+  align-items: center;
+}
+.frameInspectionFooter button {
+  min-height: 26px;
+  height: 26px;
+  padding: 2px 9px;
+  font-size: 11px;
+  line-height: 1;
+}
+@media (max-width: 900px) {
+  .framePreviewViewport.frameInspectionViewport {
+    height: 340px !important;
+    min-height: 260px !important;
+  }
+}
+@media (max-width: 600px) {
+  .framePreviewViewport.frameInspectionViewport {
+    height: 300px !important;
+    min-height: 240px !important;
+  }
+}
+
+
+/* R1474 — compact prescription help icons with hover and keyboard/touch focus. */
+.verificationInfoTip{
+    position:relative; display:inline-flex; flex:0 0 18px; align-items:center; justify-content:center;
+    width:18px; height:18px; padding:0; border:1px solid #64748b; border-radius:50%;
+    background:#f8fafc; color:#334155; font:700 12px/1 Arial,sans-serif; cursor:help;
+    vertical-align:middle;
+}
+.verificationInfoTip::after{
+    content:attr(data-tooltip); position:absolute; z-index:5000; left:0; top:calc(100% + 7px);
+    width:min(310px, calc(100vw - 48px)); box-sizing:border-box; padding:9px 11px;
+    border:1px solid #64748b; border-radius:6px; background:#1e293b; color:#f8fafc;
+    box-shadow:0 3px 14px rgba(0,0,0,.24); font:12px/1.45 Arial,sans-serif;
+    text-align:left; white-space:normal; overflow-wrap:anywhere; opacity:0; visibility:hidden;
+    pointer-events:none; transform:translateY(-3px); transition:opacity .12s ease,transform .12s ease;
+}
+.verificationInfoTip:hover::after,.verificationInfoTip:focus::after,.verificationInfoTip:focus-visible::after{
+    opacity:1; visibility:visible; transform:translateY(0);
+}
+
+
+/* R1478 — phase target actions */
+.phaseTargetHeader{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    margin-top:16px;
+    margin-bottom:8px;
+}
+.phaseTargetHeader .sectionTitle{
+    margin:0;
+}
+.phaseActionButton,
+.phaseRestoreButton{
+    box-sizing:border-box;
+    min-width:80px;
+    text-align:center;
+    border:1px solid #b8c4d2;
+    border-radius:6px;
+    background:#f8fafc;
+    color:#24445f;
+    padding:5px 10px;
+    font-size:12px;
+    line-height:1.2;
+    cursor:pointer;
+    white-space:nowrap;
+}
+.phaseActionButton{
+    font-weight:600;
+    padding:7px 12px;
+}
+.phaseRestoreButton:disabled{
+    opacity:.4;
+    cursor:not-allowed;
+}
+.phaseRestoreButton:not(:disabled):hover,
+.phaseActionButton:hover{
+    background:#eaf1f7;
+}

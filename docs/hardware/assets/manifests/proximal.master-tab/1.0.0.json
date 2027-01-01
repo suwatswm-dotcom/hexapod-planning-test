@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "1.0.0",
+  "assetId": "asset.ring.proximal.master-tab",
+  "revision": "1.0.0",
+  "displayName": "Proximal full ring \u2014 master-tab layout",
+  "componentRef": {
+    "componentId": "project.ring.full-measured",
+    "revision": "1.0.0"
+  },
+  "status": "draft",
+  "roles": {
+    "default": {
+      "uri": "models/rings/proximal-master/1.0.0/ring.glb",
+      "format": "glb",
+      "sha256": "5609deaf0854450d0d311ba2f810ec55ea16da05bf38bc7259feee8b296d8fc0"
+    }
+  },
+  "coordinateFrame": {
+    "frameId": "proximal-ring-asset-local-v1",
+    "handedness": "right",
+    "lengthUnit": "m",
+    "upAxis": "Y",
+    "forwardAxis": "Z"
+  },
+  "assetToComponent": {
+    "targetFrameId": "project-ring-component-frame-v1",
+    "matrixLayout": "column-major",
+    "matrix": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "scene": {
+    "rootNodeName": "Scene",
+    "movingParts": []
+  },
+  "provenance": {
+    "sourceType": "project-created",
+    "description": "Generated from the project procedural ring builder using the H5.5.8 unified polygon/extrusion export. Visual comparison reviewed by project owner in H5.5.9. This is a visual asset candidate, not a physical catalog revision.",
+    "sourceReference": "H5.5.8 / H5.5.9; project procedural ring exporter"
+  },
+  "validation": {
+    "status": "passed",
+    "validatorVersion": "H5.5.9-visual-review",
+    "checkedAt": "2026-11-22T11:48:00Z",
+    "checks": [
+      "GLB file loads and is readable",
+      "Visual comparison against procedural baseline reviewed and accepted by project owner",
+      "Proximal/distal tab layout corresponds to MASTER_PLUS_TWO_STANDARD",
+      "No physical catalog dimensions or feature coordinates changed"
+    ]
+  }
+}
