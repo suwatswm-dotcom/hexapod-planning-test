@@ -186,6 +186,11 @@
       launcher.style.cssText = "position:fixed;right:14px;top:10px;z-index:2147483646;border:1px solid #64748b;border-radius:7px;background:#172033;color:#fff;padding:7px 11px;font:600 11px/1.2 system-ui;letter-spacing:.06em;cursor:pointer;box-shadow:0 2px 8px #0003";
       document.body.appendChild(launcher);
     }
+    if (window.APP_CONFIG?.diagnostics?.showGlobalDeveloperModeButton === false) {
+      launcher.hidden = true;
+      launcher.setAttribute("aria-hidden", "true");
+      launcher.tabIndex = -1;
+    }
     launcher.addEventListener("click", () => { void handleClick(false); });
     launcher.setAttribute("aria-pressed", "false");
     setLabel("DEVELOPER MODE · OFF");

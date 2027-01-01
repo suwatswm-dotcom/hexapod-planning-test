@@ -1,8 +1,10 @@
 {
-  "build": "R1515.17",
+  "build": "R1515.18",
   "entry": "index.html",
   "hostMode": "static",
   "includedFiles": [
+    "config.html",
+    "config_admin.js",
     "r1384_case_fixture.js",
     "r1384_browser_test.js",
     "app_config.js",
