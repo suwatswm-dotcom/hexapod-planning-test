@@ -11,7 +11,7 @@
 (function(root){
   'use strict';
   const application = Object.freeze({
-  "standaloneModeEnabled": true
+  "standaloneModeEnabled": false
 });
   const supabase = Object.freeze({
   "projectUrl": "https://cxxunngnmthqimrqzlqo.supabase.co",
