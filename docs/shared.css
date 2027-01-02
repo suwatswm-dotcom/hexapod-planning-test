@@ -1120,3 +1120,25 @@ Autosave
 .phaseActionButton:hover{
     background:#eaf1f7;
 }
+
+
+/* R1515.22 — Keep 3D/Manual provenance and Reset to 3D controls separate. */
+.mountingRow{
+    grid-template-columns: 220px 70px 30px 120px 120px minmax(70px,1fr) 52px 96px;
+    column-gap:10px;
+}
+.parameterSource{justify-self:start;min-width:44px;box-sizing:border-box;}
+.parameterReset{justify-self:start;min-width:92px;box-sizing:border-box;}
+@media(max-width:900px){
+  .mountingRow{
+    grid-template-columns:minmax(125px,1.35fr) 64px 26px minmax(76px,1fr) minmax(76px,1fr) minmax(52px,.8fr) 48px 94px;
+    column-gap:7px;
+  }
+}
+@media(max-width:600px){
+  .mountingRow{
+    grid-template-columns:minmax(110px,1fr) 62px 25px 82px 82px 48px 94px;
+    column-gap:5px;
+  }
+  .mountingGuide{display:none;}
+}

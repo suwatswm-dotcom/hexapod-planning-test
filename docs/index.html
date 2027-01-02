@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <base href="./">
 <script>
-window.APP_BUILD = "R1515.20"
+window.APP_BUILD = "R1515.26"
 window.APP_HOST_MODE = "static";
 window.appAssetUrl = function(path){
   const clean = String(path || "").replace(/^\/+/, "");
@@ -51,7 +51,7 @@ window.appAssetUrl = function(path){
 </head>
 <body>
 <div id="header">
-<div id="title">SPA - Orthopedic Hexapod Planning &amp; Simulation</div>
+<div id="title">Orthopedic Hexapod Planning &amp; Simulation</div>
 <div id="caseRow"><span class="shell-field-label">Patient :</span><input id="shellPatientName" type="text" readonly aria-label="Current patient name" placeholder="Patient name"><span class="shell-field-label">Case :</span><input id="shellCaseName" value="" aria-label="Current case name"><span id="accountHeaderStatus" aria-live="polite">Checking account…</span><button id="accountHeaderButton" type="button" data-workspace="account" aria-label="Open Account and Cases">Account</button></div>
 <div id="menu" aria-label="Application workspaces">
 <a href="#patient" data-workspace="patient">Patient</a>
@@ -65,7 +65,7 @@ window.appAssetUrl = function(path){
 </div>
 <hr>
 </div>
-<script src="./app_config.js?v=R1515.20"></script>
+<script src="./app_config.js?v=R1515.26"></script>
 <script src="./shared.js?v=R1511"></script>
 
 <!-- R1154 browser FK shadow modules: shared.js must load first. -->
@@ -129,12 +129,12 @@ window.appAssetUrl = function(path){
 <script src="./phases.js?v=R1496"></script>
 <script src="./treatment.js?v=R1496"></script>
 <script src="./case_recovery.js?v=R1468" onerror="window.__CASE_RECOVERY_SCRIPT_R1128_ERROR=true"></script>
-<script src="./diagnostics_bootstrap.js?v=R1515.20"></script>
+<script src="./diagnostics_bootstrap.js?v=R1515.26"></script>
 <script src="./reports.js?v=R1513"></script>
 <script src="./app.js?v=R1515.17"></script>
 <div id="workspaceHost"></div>
 <div id="statusBar">Status : <span id="statusText">Ready</span></div>
-<div id="appVersionFooter" aria-label="Application version" style="text-align:right;font:11px/1.4 monospace;color:#777;padding:3px 10px;">R1515.20</div>
+<div id="appVersionFooter" aria-label="Application version" style="text-align:right;font:11px/1.4 monospace;color:#777;padding:3px 10px;">R1515.26</div>
 <div id="plannerRuntimeDiagnosticPanel" class="developer-diagnostic runtime-diagnostic" role="status" aria-live="polite"
      style="font:12px/1.4 monospace; padding:6px 10px; border-top:1px solid #888; overflow-wrap:anywhere;">
 R1172.9.1253 · BROWSER PLANNER · Initializing dependency chain.

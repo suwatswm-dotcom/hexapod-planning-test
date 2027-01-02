@@ -1779,7 +1779,17 @@ async function r1172ResetParameterTo3D(section, field, rootId){
     const c = window.currentCase;
     const baseline = r1172ReadParameterPath(c?.reconstruction?.reconstructedParameters?.[section], field);
     if(!baseline || !r1172ReadParameterPath(c?.[section], field)) return;
-    r1172WriteParameterPath(c[section], field, structuredClone(baseline));
+    // R1515.22: reconstruction values are displayed/applied to these controls
+    // as whole numbers. Restore the same rounded value while retaining the
+    // full-precision reconstruction baseline in CASE for provenance.
+    const restored = structuredClone(baseline);
+    if(restored && Number.isFinite(Number(restored.value))){
+        restored.value = Math.round(Number(restored.value));
+    }
+    r1172WriteParameterPath(c[section], field, restored);
+    // Mounting workspace reads its active role record, not the legacy c.mounting alias.
+    // Persist the restored pair before populateMounting reloads the controls.
+    if(section === "mounting") saveActiveReferenceMounting(c);
     if(section === "mounting") await populateMounting();
     else await populateDeformity();
     await syncCurrentCase();

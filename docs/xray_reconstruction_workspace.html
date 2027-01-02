@@ -138,13 +138,16 @@
       <div style="font-size:11px;color:#64748b;margin:-3px 0 8px;">Workflow R857 · engine version reported independently · automatic Master Tab reconstruction + guarded CASE application</div>
       <p style="margin:0 0 12px;color:#555;font-size:14px;line-height:1.45;">Load the AP and LAT images above, complete the semantic annotations, then assess the observations and reconstruct the requested parameters.</p>
       <div id="xrayReconstructionWorkflowStatus" role="status" style="margin-bottom:12px;padding:8px;background:#f5f7fa;border-radius:5px;">Status: Waiting for AP + LAT observations</div>
-      <button type="button" id="xrayDetermineParametersButton" title="Capture and validate the current AP/LAT annotations, then run the existing reconstruction engine" style="padding:10px 14px;font-weight:700;cursor:pointer;">Determine Deformity and Mounting Parameters</button>
+      <div class="xray-reconstruction-actions" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <button type="button" id="xrayDetermineParametersButton" title="Capture and validate the current AP/LAT annotations, then run the existing reconstruction engine" style="padding:10px 14px;font-weight:700;cursor:pointer;">Determine Deformity and Mounting Parameters</button>
+        <button type="button" id="xrayProductionApplyCaseButton" disabled title="No production reconstruction result is available yet" style="padding:10px 14px;cursor:not-allowed;">Apply Reconstructed Parameters to CASE</button>
+      </div>
       <div id="xrayProductionResultPanel" style="margin-top:14px;border-top:1px solid #ddd;padding-top:12px;">
         <strong>Reconstruction result</strong>
         <div id="xrayProductionResultStatus" role="status" style="margin-top:8px;padding:8px;background:#f5f7fa;border-radius:5px;">No reconstruction run yet.</div>
         <pre id="xrayProductionResultOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 ui-monospace,monospace;margin:10px 0 0;max-height:420px;overflow:auto;">Load AP and LAT images and create semantic annotations, then select Determine Deformity and Mounting Parameters.</pre>
       </div>
-      <button type="button" id="xrayProductionApplyCaseButton" disabled title="No production reconstruction result is available yet" style="margin-top:12px;padding:9px 12px;cursor:not-allowed;">Apply Reconstructed Parameters to CASE</button>
+
     </section>
 
     <!-- X-ray engineering tools follow the application-wide Developer Mode flag. -->

@@ -86,6 +86,15 @@ function applyXrayDeveloperModeVisibility(){
             panel.setAttribute("aria-hidden", developerMode ? "false" : "true");
         }
     });
+    // Detailed production JSON and its copy control are engineering diagnostics.
+    // The clinical summary and guarded Apply button remain available in production.
+    ["xrayProductionResultOutput", "xrayProductionCopyResultsButton"].forEach(function(id){
+        const element = document.getElementById(id);
+        if(element){
+            element.hidden = !developerMode;
+            element.setAttribute("aria-hidden", developerMode ? "false" : "true");
+        }
+    });
     const production = document.getElementById("xrayProductionWorkflow");
     if(production) production.setAttribute("data-xray-mode", developerMode ? "developer" : "production");
 }
@@ -3110,6 +3119,11 @@ function ensureProductionResultControls(){
         copyButton.style.cssText = "margin-top:8px;padding:7px 11px;cursor:pointer;";
         output.insertAdjacentElement("afterend", copyButton);
     }
+    const developerMode = window.DiagnosticsManager?.isDeveloperModeEnabled?.() === true;
+    output.hidden = !developerMode;
+    output.setAttribute("aria-hidden", developerMode ? "false" : "true");
+    copyButton.hidden = !developerMode;
+    copyButton.setAttribute("aria-hidden", developerMode ? "false" : "true");
 }
 
 function renderProductionClinicalSummary(result){
