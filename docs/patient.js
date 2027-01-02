@@ -1029,7 +1029,7 @@ function initializeSupabaseCaseStorageControls(){
     async function openSelectedCloudCase(row, generation){
         await deactivateConnectedAutosave('cloud case switch in progress');
         const select=$('supabaseCaseSelect');
-        const controls=['supabaseCreateCaseButton','supabaseSaveRevisionButton','supabaseSaveWipButton','supabaseOpenWipButton','supabaseOpenCaseButton','supabaseOpenRevisionButton','supabaseRefreshCasesButton','supabaseRefreshRevisionHistoryButton','supabaseDeleteCaseButton','supabaseReadDeletionStatusButton','supabaseSignOutButton'];
+        const controls=['supabaseCreateCaseButton','supabaseSaveRevisionButton','supabaseSaveWipButton','supabaseOpenWipButton','supabaseOpenCaseButton','supabaseOpenRevisionButton','supabaseRefreshCasesButton','supabaseRefreshRevisionHistoryButton','supabaseDeleteCaseButton','supabaseReadDeletionStatusButton'];
         const priorDisabled=new Map(controls.map(id=>[id,$(id)?.disabled]));
         controls.forEach(id=>{if($(id))$(id).disabled=true;});
         if(select)select.disabled=true;
@@ -1140,14 +1140,32 @@ function initializeSupabaseCaseStorageControls(){
         }
     });
     $('supabaseSignInButton')?.addEventListener('click',async()=>{
-        const button=$('supabaseSignInButton'); button.disabled=true;
+        const button=$('supabaseSignInButton');
+        const priorMode=window.__APP_OPERATING_MODE;
+        const signingOut=priorMode==='connected';
+        button.disabled=true;
+        button.textContent=signingOut?'Signing out…':'Signing in…';
         window.__APP_MODE_TRANSITION_PENDING = true;
         let authenticated=false;
         let connectedModeSet=false;
-        const priorMode=window.__APP_OPERATING_MODE;
-        window.ModeSwitchTiming?.begin(priorMode==='standalone' ? 'Standalone → Connected' : 'Sign-in → Connected');
+        window.ModeSwitchTiming?.begin(signingOut ? 'Connected → Signed-out' : (priorMode==='standalone' ? 'Standalone → Connected' : 'Sign-in → Connected'));
         window.dispatchEvent(new Event('application-operating-mode-changed'));
         try{
+            if(signingOut){
+                setStatus('SIGNING OUT · Ending the authenticated cloud session and clearing the active working case…');
+                await deactivateConnectedAutosave('sign out requested');
+                await api().signOut();
+                if(typeof window.setApplicationOperatingMode==='function'){
+                    await window.setApplicationOperatingMode('signed-out',{source:'unified-account-toggle'});
+                }
+                if(typeof window.resetActiveCaseForModeSwitch==='function'){
+                    await window.resetActiveCaseForModeSwitch('Connected to Signed-out');
+                }
+                $('supabaseCaseSelect')?.replaceChildren();
+                if(typeof updateDeleteGate==='function') updateDeleteGate();
+                setStatus('SIGNED OUT · Active CASE/AP/LAT cleared; cloud and local saved records remain untouched.');
+                return;
+            }
             if(priorMode==='standalone'){
                 setStatus('LEAVING STANDALONE · Stopping local recovery and clearing the local CASE/AP/LAT before cloud sign-in…');
                 await window.setApplicationOperatingMode('signed-out',{source:'r1143-before-connected-sign-in'});
@@ -1236,24 +1254,12 @@ function initializeSupabaseCaseStorageControls(){
         finally{
             window.__APP_MODE_TRANSITION_PENDING = false;
             button.disabled=false;
+            button.textContent=(window.__APP_OPERATING_MODE==='connected')?'Sign out':'Sign in';
             window.dispatchEvent(new Event('application-operating-mode-changed'));
             window.ModeSwitchTiming?.finish('Sign In button re-enabled');
         }
     });
-    $('supabaseSignOutButton')?.addEventListener('click',async()=>{
-        try{
-            window.__APP_MODE_TRANSITION_PENDING = true;
-            await deactivateConnectedAutosave('sign out requested');
-            await api().signOut();
-            if (typeof window.setApplicationOperatingMode === 'function') await window.setApplicationOperatingMode('signed-out');
-            if(typeof window.resetActiveCaseForModeSwitch==='function') await window.resetActiveCaseForModeSwitch('Connected to Signed-out');
-            $('supabaseCaseSelect').replaceChildren();
-            setStatus('SIGNED OUT · Active CASE/AP/LAT cleared; cloud and local saved records remain untouched.');
-            if(typeof updateDeleteGate==='function')updateDeleteGate();
-        }
-        catch(error){setStatus('SIGN-OUT FAILED · '+(error?.message||error));}
-        finally{window.__APP_MODE_TRANSITION_PENDING = false;window.dispatchEvent(new Event('application-operating-mode-changed'));}
-    });
+
     $('supabaseRefreshCasesButton')?.addEventListener('click',async()=>{
         try{setStatus('REFRESHING · Reading owner-scoped case list…');await refreshList();}
         catch(error){setStatus('LIST FAILED · '+(error?.message||error));}
@@ -1373,7 +1379,6 @@ function initializeSupabaseCaseStorageControls(){
     deleteAck?.addEventListener('change',clearDeleteResultAndRefreshGate);
     $('supabaseCaseSelect')?.addEventListener('change',clearDeleteResultAndRefreshGate);
     $('supabaseSignInButton')?.addEventListener('click',()=>setTimeout(updateDeleteGate,0));
-    $('supabaseSignOutButton')?.addEventListener('click',()=>setTimeout(updateDeleteGate,0));
     deleteButton?.addEventListener('click',async()=>{
         const row=selectedRow();
         updateDeleteGate();

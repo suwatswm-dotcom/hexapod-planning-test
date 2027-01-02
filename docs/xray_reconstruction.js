@@ -1887,7 +1887,8 @@ function runXrayReconstructionInput(input, sourceLabel){
    synthetic test and it does not run reconstruction mathematics itself.
    It only applies the already-produced reconstruction casePatch.
 */
-// R1172.9.112 — clinical mounting/deformity CASE values are whole-number inputs.
+// R1172.9.112 — legacy Deformity CASE values use whole-number clinical inputs.
+// Mounting precision is retained internally and rounded only by populateMounting().
 // Raw reconstruction output and reconstructedParameters baselines retain full precision.
 function r1172RoundAppliedClinicalParameters(value){
     if(Array.isArray(value)) return value.map(r1172RoundAppliedClinicalParameters);
@@ -2143,6 +2144,10 @@ async function applyR204ReconstructionToCase(){
         reconstructionWithBaseline.parameterBaselineVersion = "1.0.0";
 
         window.currentCase.mounting = structuredClone(casePatch.mounting);
+        if(typeof saveActiveReferenceMounting !== "function"){
+            throw new Error("Active reference mounting persistence is unavailable. CASE was not changed.");
+        }
+        saveActiveReferenceMounting(window.currentCase);
         window.currentCase.deformity = structuredClone(casePatch.deformity);
         window.currentCase.reconstruction = reconstructionWithBaseline;
 
@@ -3418,7 +3423,15 @@ async function applyProductionReconstructionToCase(){
             xrayObservationBasisVersion:reconstructionWithBaseline.xrayObservationBasisVersion
         };
 
-        window.currentCase.mounting = r1172RoundAppliedClinicalParameters(patch.mounting);
+        // R1515.27: the active role record is the Mounting workspace source of
+        // truth. Persist the exact reconstructed pairs there before refreshing
+        // the workspace; UI rounding is performed only by populateMounting().
+        window.currentCase.mounting = structuredClone(patch.mounting);
+        if(typeof saveActiveReferenceMounting !== "function"){
+            throw new Error("Active reference mounting persistence is unavailable. CASE was not changed.");
+        }
+        saveActiveReferenceMounting(window.currentCase);
+        // Deformity retains its established whole-number clinical CASE values.
         window.currentCase.deformity = r1172RoundAppliedClinicalParameters(patch.deformity);
         window.currentCase.reconstruction = reconstructionWithBaseline;
         if(typeof syncCurrentCase === "function") await syncCurrentCase();

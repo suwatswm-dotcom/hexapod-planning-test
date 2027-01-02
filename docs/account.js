@@ -111,6 +111,20 @@
     const mode=global.__APP_OPERATING_MODE || 'resolving';
     const cloud=el('supabaseCaseStorageCard');
     const standalone=el('r1141OperatingModeCard');
+    const caseFile=el('r886CaseFileCard');
+    // Case File is available only after a storage mode is actually active.
+    // Signed out/resolving are entry states, not storage modes.
+    const caseFileVisible=(mode==='connected' || mode==='standalone');
+    if (caseFile) {
+      caseFile.hidden=!caseFileVisible;
+      caseFile.style.setProperty('display',caseFileVisible?'':'none','important');
+    }
+    // One connected-account toggle: reflect the active mode, but never
+    // overwrite the in-progress label while sign-in/sign-out is pending.
+    const authToggle=el('supabaseSignInButton');
+    if (authToggle && !authToggle.disabled && !global.__APP_MODE_TRANSITION_PENDING) {
+      authToggle.textContent=(mode==='connected')?'Sign out':'Sign in';
+    }
     // Signed out: show both entry paths. Connected: cloud only. Standalone:
     // local only. Never expose cloud data unless an authenticated session is
     // actually in Connected mode.
@@ -119,8 +133,15 @@
     if (cloud) { cloud.hidden=!cloudVisible; cloud.style.setProperty('display',cloudVisible?'':'none','important'); }
     if (standalone) { standalone.hidden=!standaloneVisible; standalone.style.setProperty('display',standaloneVisible?'':'none','important'); }
     const cloudDataVisible=(mode==='connected');
-    for (const id of ['supabaseCaseListPanel','supabaseCaseListHelp','supabaseCaseSelect','supabaseCreateCaseButton','supabaseSaveRevisionButton','supabaseOpenCaseButton','supabaseRevisionSelect','supabaseRefreshRevisionHistoryButton','supabaseOpenRevisionButton','supabaseDeleteCasePanel']) {
-      const node=el(id); if(node) node.hidden=!cloudDataVisible;
+    for (const id of ['supabaseCaseListHeader','supabaseCaseListPanel','supabaseCaseListHelp','supabaseCaseSelect','supabaseCreateCaseButton','supabaseSaveRevisionButton','supabaseOpenCaseButton','supabaseRevisionHistoryHeader','supabaseRevisionHistoryControls','supabaseRevisionSelect','supabaseRefreshRevisionHistoryButton','supabaseOpenRevisionButton','supabaseDeleteCasePanel']) {
+      const node=el(id);
+      if (node) {
+        node.hidden=!cloudDataVisible;
+        // Several cloud headings/control rows have inline display:flex.
+        // The hidden attribute alone can be overridden by that author style.
+        if (cloudDataVisible) node.style.removeProperty('display');
+        else node.style.setProperty('display','none','important');
+      }
     }
     const enter=el('r1141StandaloneButton');
     const exit=el('r1515ExitStandaloneButton');

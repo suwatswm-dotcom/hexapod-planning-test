@@ -108,10 +108,11 @@ rows="6"
   </div>
   <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
     <button type="button" id="supabaseSignInButton">Sign in</button>
-    <button type="button" id="supabaseSignOutButton">Sign out</button>
+  </div>
+  <div id="supabaseCaseListHeader" style="display:flex;align-items:center;gap:8px;margin:12px 0 4px;">
+    <label for="supabaseCaseSelect" style="display:block;font-weight:600;margin:0;">Saved cloud cases</label>
     <button type="button" id="supabaseRefreshCasesButton">Refresh cloud list</button>
   </div>
-  <label for="supabaseCaseSelect" style="display:block;font-weight:600;margin:12px 0 4px;">Saved cloud cases</label>
   <div id="supabaseCaseListPanel" class="cloud-case-list-panel" role="listbox" aria-label="Saved cloud cases" aria-describedby="supabaseCaseListHelp">
     <div class="cloud-case-list-empty">Sign in, then refresh the list…</div>
   </div>
@@ -122,12 +123,15 @@ rows="6"
     <button type="button" id="supabaseSaveRevisionButton">Save NEW revision to selected case</button>
     <button type="button" id="supabaseOpenCaseButton">Open current revision</button>
   </div>
-  <label for="supabaseRevisionSelect" style="display:block;font-weight:600;margin:12px 0 4px;">Revision history for selected case</label>
-  <select id="supabaseRevisionSelect" disabled style="width:100%;padding:8px;box-sizing:border-box;"><option value="">Choose a revision…</option></select>
-  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
+  <div id="supabaseRevisionHistoryHeader" style="display:flex;align-items:center;gap:8px;margin:12px 0 4px;">
+    <label for="supabaseRevisionSelect" style="display:block;font-weight:600;margin:0;">Revision history for selected case</label>
     <button type="button" id="supabaseRefreshRevisionHistoryButton">Refresh revision history</button>
+  </div>
+  <div id="supabaseRevisionHistoryControls" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    <select id="supabaseRevisionSelect" disabled style="width:min(100%,360px);max-width:55%;padding:8px;box-sizing:border-box;flex:0 1 360px;"><option value="">Choose a revision…</option></select>
     <button type="button" id="supabaseOpenRevisionButton">Open selected revision</button>
   </div>
+
   <!-- R1005: deliberately disposable-project-only destructive control. -->
   <div id="supabaseDeleteCasePanel" style="margin-top:14px;padding:12px;border:2px solid #b91c1c;border-radius:8px;background:#fff7f7;">
     <h4 style="margin:0 0 8px;color:#991b1b;">Danger zone — Delete entire cloud case</h4>

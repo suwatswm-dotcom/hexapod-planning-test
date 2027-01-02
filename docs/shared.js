@@ -1779,11 +1779,11 @@ async function r1172ResetParameterTo3D(section, field, rootId){
     const c = window.currentCase;
     const baseline = r1172ReadParameterPath(c?.reconstruction?.reconstructedParameters?.[section], field);
     if(!baseline || !r1172ReadParameterPath(c?.[section], field)) return;
-    // R1515.22: reconstruction values are displayed/applied to these controls
-    // as whole numbers. Restore the same rounded value while retaining the
-    // full-precision reconstruction baseline in CASE for provenance.
+    // R1515.27: Mounting values retain full precision in CASE/reference records.
+    // populateMounting() rounds only the visible input. Keep the established
+    // whole-number CASE behaviour for Deformity reset values.
     const restored = structuredClone(baseline);
-    if(restored && Number.isFinite(Number(restored.value))){
+    if(section !== "mounting" && restored && Number.isFinite(Number(restored.value))){
         restored.value = Math.round(Number(restored.value));
     }
     r1172WriteParameterPath(c[section], field, restored);
@@ -2695,7 +2695,10 @@ async function populateMounting(){
     ];
     for(const [id,key] of fields){
       if(m?.[key]) r1489NormalizePairDirection(m[key]);
-      setValue(id, m && m[key] ? m[key].value : "");
+      // R1515.27: retain the exact role-record value internally; round only
+      // the Mounting workspace presentation to whole millimetres/degrees.
+      const rawValue = m?.[key]?.value;
+      setValue(id, m?.[key] && Number.isFinite(Number(rawValue)) ? Math.round(Number(rawValue)) : "");
     }
     r1489SetDirectionForValue("mount_ap_offset_dir",m?.ap_offset?.value,m?.ap_offset?.direction || "lateral");
     r1489SetDirectionForValue("mount_ap_tilt_dir",m?.ap_tilt?.value,m?.ap_tilt?.direction || "proximal");
